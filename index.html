@@ -98,6 +98,11 @@ a.btn{display:inline-block;text-decoration:none}
 @media print{body.pr1 #main>*:not(.pr-on){display:none!important}.pr-on{border:0!important}header,nav,.tabs,.btn,textarea,.note{display:none!important}body{background:#fff}.card{break-inside:avoid}}
 .ck{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:15px;color:var(--ink)}.ck input{width:auto;flex:none}
 nav button{position:relative}.badge{position:absolute;top:3px;left:calc(50% + 6px);background:var(--bad);color:#fff;border-radius:99px;font-size:11px;min-width:18px;padding:1px 5px;line-height:16px;font-family:system-ui}
+
+#snow{position:fixed;inset:0;pointer-events:none;z-index:120;overflow:hidden}.sf{position:absolute;top:-30px;color:#e8f2ff;text-shadow:0 0 3px #1b3a7a,0 0 6px #1b3a7a;animation:sfall linear infinite;opacity:.75}@keyframes sfall{to{transform:translate3d(var(--dx),108vh,0) rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#snow{display:none}}
+.xm{background:linear-gradient(135deg,#8a1224,#14532d);color:#fff;border-radius:16px;padding:18px 16px;margin:12px 0;text-align:center;border:2px solid var(--gold);box-shadow:0 6px 20px rgba(138,18,36,.25)}.xm .xe{font-size:34px;letter-spacing:6px}.xm h3{font-family:Georgia,serif;font-size:24px;margin:6px 0 2px;color:#fff}.xm p{margin:4px 0;color:#ffe9b0}.xm .xv{font-family:Georgia,serif;font-style:italic;line-height:1.5;margin:12px 0 4px}.xm .xr{color:var(--gold);font-weight:700;font-size:13px;margin-bottom:12px}.xm .btn{margin:3px}.xm .xg{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.6)}
+.wxm{font-size:42px;letter-spacing:8px;margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -140,7 +145,7 @@ function newId(col){return FB.doc(FB.collection(FB.db,col)).id}
 function renderSetup(){
   $('#app').innerHTML='<div class="login"><img src="'+LOGO+'" alt="Elim International Ministries logo" style="width:100%;border-radius:14px;margin-bottom:12px"><div class="card"><h3>Almost ready</h3><p>This app is not connected to its database yet. Open <b>SETUP.md</b> and follow the steps to paste your Firebase settings at the top of this file.</p></div></div>';
 }
-function renderLogin(){
+function renderLogin(){snowOn();
   var login=loginMode==='login';
   $('#app').innerHTML='<div class="login"><img src="'+LOGO+'" alt="Elim International Ministries logo" style="width:100%;border-radius:14px;margin-bottom:12px">'+
   '<p class="meta" style="text-align:center;margin-top:0">Member &amp; Leadership Portal</p>'+
@@ -232,17 +237,17 @@ function render(){
   var u=S.me?me():null;if(!u){renderLogin();return}
   var nav=navFor(u.role);
   if(!nav.some(function(n){return n[0]===S.view}))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v5</small></div><div class="sp"></div><button onclick="logout()">Sign out</button></header>'+
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v6</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
   var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
   if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}
-  maybeWelcome(u);
+  snowOn();maybeWelcome(u);
 }
 
 // ---------- views ----------
 var VIEWS={};
 VIEWS.home=function(u){
-  var h='<div class="hero"><h2>Welcome, '+esc(u.name.split(' ')[0])+'</h2><p>Grow in faith, serve with joy, stay connected.</p></div>'+votdCard();
+  var h='<div class="hero"><h2>Welcome, '+esc(u.name.split(' ')[0])+'</h2><p>Grow in faith, serve with joy, stay connected.</p></div>'+xmasCard()+votdCard();
   var tiles=[];
   if(can(u,'read')){
     tiles.push([S.compiled.filter(function(c){return c.status==='sent'}).length,'Monthly packs awaiting final approval'],[S.plans.filter(function(p){return p.status==='submitted'}).length,'Plans to review'],[S.reports.filter(function(p){return p.status==='submitted'}).length,'Reports to review'],[S.rosters.filter(function(p){return p.status==='submitted'}).length,'Sunday teams to review']);
@@ -828,15 +833,70 @@ function shareVerse(i){
   if(navigator.share)navigator.share({text:t}).catch(function(){});
   else{var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove();ok2('Verse copied.')}
 }
-function readVerse(i){var v=VERSES[i],bi=bookIdx(v.b),a=parseInt(v.v,10),z=v.v.indexOf('-')>0?parseInt(v.v.split('-')[1],10):a,f=[];for(var k=a;k<=z;k++)f.push(k);closeWelcome();openChapter(bi,v.c,f)}
+function readVerse(i){readRef(VERSES[i])}
+function readRef(v){var bi=bookIdx(v.b),a=parseInt(v.v,10),z=v.v.indexOf('-')>0?parseInt(v.v.split('-')[1],10):a,f=[];for(var k=a;k<=z;k++)f.push(k);closeWelcome();openChapter(bi,v.c,f)}
 function votdCard(){
   var v=votd(),i=VERSES.indexOf(v);
   return '<div class="vcard"><div class="vlab">VERSE OF THE DAY</div><p class="vtxt">“'+esc(v.t)+'”</p><div class="vref">'+esc(v.r)+'</div><button class="btn sm gold" onclick="readVerse('+i+')">Read the chapter</button> <button class="btn sm ghost" onclick="shareVerse('+i+')">Share</button></div>';
 }
+
+// ---------- Christmas & New Year season (Dec 1 - Jan 6) ----------
+var XMV=[
+{b:"Luke",c:2,v:"10-11",r:"Luke 2:10-11",t:"Fear not: for, behold, I bring you good tidings of great joy, which shall be to all people. For unto you is born this day in the city of David a Saviour, which is Christ the Lord.",k:"x"},
+{b:"Isaiah",c:9,v:"6",r:"Isaiah 9:6",t:"For unto us a child is born, unto us a son is given: and the government shall be upon his shoulder: and his name shall be called Wonderful, Counsellor, The mighty God, The everlasting Father, The Prince of Peace.",k:"x"},
+{b:"Luke",c:2,v:"14",r:"Luke 2:14",t:"Glory to God in the highest, and on earth peace, good will toward men.",k:"x"},
+{b:"Matthew",c:1,v:"21",r:"Matthew 1:21",t:"And she shall bring forth a son, and thou shalt call his name JESUS: for he shall save his people from their sins.",k:"x"},
+{b:"Psalms",c:65,v:"11",r:"Psalm 65:11",t:"Thou crownest the year with thy goodness; and thy paths drop fatness.",k:"y"},
+{b:"Lamentations",c:3,v:"22-23",r:"Lamentations 3:22-23",t:"It is of the LORD'S mercies that we are not consumed, because his compassions fail not. They are new every morning: great is thy faithfulness.",k:"y"},
+{b:"Jeremiah",c:29,v:"11",r:"Jeremiah 29:11",t:"For I know the thoughts that I think toward you, saith the LORD, thoughts of peace, and not of evil, to give you an expected end.",k:"y"}
+];
+function xmasInfo(){
+  var n=new Date(),m=n.getMonth(),d=n.getDate(),y=n.getFullYear();
+  if(/[?&]xmas=(\d)/.test(location.search)){var f=RegExp.$1;if(f==='1')return {ph:'count',days:19,y:y};if(f==='2')return {ph:'xmas',days:0,y:y};if(f==='3')return {ph:'end',days:0,y:y};if(f==='4')return {ph:'ny',days:0,y:y}}
+  if(m===11){
+    if(d<=24)return {ph:'count',days:25-d,y:y};
+    if(d<=26)return {ph:'xmas',days:0,y:y};
+    return {ph:'end',days:0,y:y};
+  }
+  if(m===0&&d<=6)return {ph:'ny',days:0,y:y};
+  return null;
+}
+function xmVerse(uid){
+  var x=xmasInfo(),k=(x&&(x.ph==='end'||x.ph==='ny'))?'y':'x',a=XMV.filter(function(v){return v.k===k}),h=0,s=String(uid||'');
+  for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%100000;
+  return a[(dayNo()+h)%a.length];
+}
+function xmHello(x){return x.ph==='ny'?'Happy New Year':x.ph==='end'?'Blessed end of year':'Merry Christmas'}
+function xmasCard(){
+  var x=xmasInfo();if(!x)return '';
+  var v=xmVerse(S.me),i=XMV.indexOf(v),t,sub,e;
+  if(x.ph==='count'){e='🎅 🎄 ⭐';t=x.days===1?'Ho ho ho! Christmas is tomorrow':'Ho ho ho! '+x.days+' days to Christmas';sub='Make room in your heart for Jesus, the greatest gift.'}
+  else if(x.ph==='xmas'){e='🎄 ⭐ 🎁';t='Merry Christmas from Elim!';sub='Unto us a Saviour is born. Glory to God in the highest!'}
+  else if(x.ph==='end'){e='🙏 ✨ 🎆';t='Thank God for '+x.y;sub='As the year ends, we give thanks for His faithfulness to Elim.'}
+  else{e='🎆 🎉 🙏';t='Happy New Year '+x.y+'!';sub='May this be a year of His goodness for you and your family.'}
+  return '<div class="xm"><div class="xe">'+e+'</div><h3>'+esc(t)+'</h3><p>'+esc(sub)+'</p><div class="xv">“'+esc(v.t)+'”</div><div class="xr">'+esc(v.r)+'</div><button class="btn sm gold" onclick="readXm('+i+')">Read it in the Bible</button> '+(x.ph==='count'||x.ph==='xmas'?'<button class="btn sm gold" onclick="readRef({b:\'Luke\',c:2,v:\'8-14\'})">The Christmas story</button> ':'')+'<button class="btn sm xg" onclick="shareXm('+i+')">Share greeting</button></div>';
+}
+function readXm(i){readRef(XMV[i])}
+function shareXm(i){
+  var x=xmasInfo(),v=XMV[i],g=x?xmHello(x):'Merry Christmas',t=g+' from Elim International Ministries! 🎄\n“'+v.t+'” — '+v.r+' (KJV)';
+  if(navigator.share)navigator.share({text:t}).catch(function(){});
+  else{var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove();ok2('Greeting copied. Paste it in WhatsApp.')}
+}
+function snowOn(){
+  var x=xmasInfo(),el=document.getElementById('snow');
+  if(!x||ls('elim_snow')==='off'){if(el)el.remove();return}
+  if(el)return;
+  el=document.createElement('div');el.id='snow';var h='',i;
+  for(i=0;i<16;i++){var sz=10+Math.round(Math.random()*12),dx=Math.round(Math.random()*120-60);
+    h+='<span class="sf" style="left:'+Math.round(Math.random()*100)+'%;font-size:'+sz+'px;--dx:'+dx+'px;animation-duration:'+(9+Math.random()*10).toFixed(1)+'s;animation-delay:-'+(Math.random()*14).toFixed(1)+'s">'+(i%5===0?'❄':'❅')+'</span>'}
+  el.innerHTML=h;document.body.appendChild(el);
+}
+function toggleSnow(){var off=ls('elim_snow')==='off';ls('elim_snow',off?'on':'off');var el=document.getElementById('snow');if(el)el.remove();snowOn();ok2(off?'Snow is on ❄️':'Snow is off')}
 function closeWelcome(){var w=document.getElementById('welc');if(w){w.classList.add('out');setTimeout(function(){w.remove()},300)}}
 function showWelcome(u){
-  var v=welcomeVerse(S.me),i=VERSES.indexOf(v),w=document.createElement('div');w.id='welc';
-  w.innerHTML='<div class="wbox"><img src="'+ICON+'" alt="" class="wlogo"><div class="wsmall">ELIM INTERNATIONAL MINISTRIES</div><h2>Welcome, '+esc(u.name.split(' ')[0])+'</h2><div class="wline"></div><p class="wverse">“'+esc(v.t)+'”</p><div class="wref">'+esc(v.r)+'</div><button class="btn gold wbtn" onclick="closeWelcome()">Amen · Enter</button><button class="wlink" onclick="readVerse('+i+')">Read this chapter in the Bible</button></div>';
+  var x=xmasInfo(),v=x?xmVerse(S.me):welcomeVerse(S.me),i=x?XMV.indexOf(v):VERSES.indexOf(v),w=document.createElement('div');w.id='welc';
+  var nm=esc(u.name.split(' ')[0]);
+  w.innerHTML='<div class="wbox">'+(x?'<div class="wxm">🎅🎄</div>':'')+'<img src="'+ICON+'" alt="" class="wlogo"><div class="wsmall">ELIM INTERNATIONAL MINISTRIES</div><h2>'+(x?xmHello(x)+', '+nm:'Welcome, '+nm)+'</h2><div class="wline"></div><p class="wverse">“'+esc(v.t)+'”</p><div class="wref">'+esc(v.r)+'</div><button class="btn gold wbtn" onclick="closeWelcome()">Amen · Enter</button><button class="wlink" onclick="'+(x?'readXm':'readVerse')+'('+i+')">Read this chapter in the Bible</button></div>';
   document.body.appendChild(w);
 }
 function maybeWelcome(u){if(!WELCOMED){WELCOMED=true;showWelcome(u)}}
