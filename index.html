@@ -78,6 +78,21 @@ input:disabled{background:#f3efe4;color:#555}
 .xbtn{background:#f8e1de;color:var(--bad);border:0;border-radius:8px;font-size:20px;cursor:pointer;height:42px}
 .bal{margin-top:10px;background:#faf8f2;border:1px dashed var(--gold);border-radius:10px;padding:10px;text-align:right;font-family:system-ui}
 .dh{display:flex;gap:12px;align-items:center;border-bottom:3px solid var(--gold);padding-bottom:10px;margin-bottom:10px}.dh img{width:48px;height:50px;border-radius:8px;object-fit:cover}.dh b{font-size:17px;color:var(--navy)}.dsec{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}.tot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.tot div{background:#faf6ee;border-radius:8px;padding:8px;text-align:center}.tot b{display:block;font-size:20px;color:var(--navy)}
+.bib-hero{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border-radius:16px;padding:22px 20px;margin-bottom:12px;border-bottom:4px solid var(--gold);text-align:center}.bib-hero .bsm{letter-spacing:.35em;font-size:12px;color:var(--gold);font-weight:700}.bib-hero h2{font-family:Georgia,'Times New Roman',serif;font-size:32px;margin:4px 0;color:#fff}.bib-hero p{margin:0 0 12px;color:#cfd6ea;font-size:14px}
+.trsel{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:14px;max-width:210px}.bib-hero .trsel{border:0}
+.srow{display:flex;gap:8px}.srow input{flex:1}.cont{display:block;width:100%;background:var(--navy);color:#fff;margin:0 0 12px;text-align:left}
+.seg{display:flex;background:#efe9db;border-radius:12px;padding:3px;margin:12px 0}.seg button{flex:1;border:0;background:none;padding:10px;border-radius:10px;font-weight:600;color:var(--mut);font-size:14px}.seg button.on{background:#fff;color:var(--navy);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+.bk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.bk button{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 4px;font-family:Georgia,serif;font-size:14px;color:var(--navy);text-align:center;line-height:1.2}.bk button small{display:block;color:var(--mut);font-family:system-ui,sans-serif;font-size:11px;margin-top:3px}
+.chs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:8px}.chs button{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 0;font-size:16px;font-weight:600;color:var(--navy);font-family:Georgia,serif}
+.rtop{position:sticky;top:0;z-index:4;background:var(--cream);display:flex;gap:8px;align-items:center;padding:8px 0;margin-bottom:4px}.szb{margin-left:auto;display:flex;gap:4px}.szb button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;font-weight:700;color:var(--navy)}
+.chead{text-align:center;margin:8px 0 14px}.chead .cb{letter-spacing:.3em;font-size:12px;color:var(--gold);font-weight:700}.chead .cn{font-family:Georgia,serif;font-size:64px;color:var(--navy);line-height:1.05}.cdiv{width:70px;height:3px;background:var(--gold);margin:8px auto 0;border-radius:2px}
+.rd{font-family:Georgia,'Times New Roman',serif;line-height:1.8;color:#222;padding-bottom:6px}.rd .vv{display:block;padding:5px 8px;border-radius:8px;margin:1px 0;cursor:pointer}.rd sup{color:var(--gold);font-weight:700;font-size:.6em;margin-right:6px;font-family:system-ui,sans-serif}.vv.hl{background:#fff1c2}.vv.sel{background:#e3eafc;outline:2px solid #9db1e6}.vv.focus{background:#fde9b6;box-shadow:inset 3px 0 0 var(--gold)}
+a.btn{display:inline-block;text-decoration:none}
+.pn{display:flex;gap:10px;margin:12px 0 90px}.pn .btn{flex:1}.hlc{cursor:pointer}
+#bibbar{position:fixed;left:8px;right:8px;bottom:72px;z-index:20;background:var(--navy);color:#fff;border-radius:14px;padding:10px 12px;display:flex;gap:6px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.3)}#bibbar span{flex:1;font-weight:600;font-size:13px}#bibbar button{background:#fff1;border:1px solid #fff4;color:#fff;border-radius:9px;padding:8px 10px;font-size:13px}
+.vcard{background:linear-gradient(135deg,#fffaf0,#f6ecd5);border:1px solid #ead9ae;border-left:5px solid var(--gold);border-radius:14px;padding:16px;margin:12px 0}.vlab{letter-spacing:.2em;font-size:11px;color:var(--gold);font-weight:700}.vtxt{font-family:Georgia,serif;font-size:18px;line-height:1.55;color:var(--navy);margin:8px 0}.vref{font-weight:700;color:var(--navy);margin-bottom:10px;font-size:14px}
+#welc{position:fixed;inset:0;z-index:99;background:radial-gradient(circle at 50% 0%,#2b4a8a,var(--navy) 60%);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto;animation:wf .6s ease}#welc.out{opacity:0;transition:opacity .3s}@keyframes wf{from{opacity:0}to{opacity:1}}
+.wbox{max-width:440px;text-align:center}.wlogo{width:84px;height:88px;border-radius:16px;object-fit:cover;box-shadow:0 6px 24px rgba(0,0,0,.4)}.wsmall{letter-spacing:.3em;font-size:11px;color:var(--gold);margin:14px 0 6px;font-weight:700}.wbox h2{font-family:Georgia,serif;font-size:34px;margin:0;color:#fff}.wline{width:60px;height:3px;background:var(--gold);margin:16px auto;border-radius:2px}.wverse{font-family:Georgia,serif;font-style:italic;font-size:21px;line-height:1.6;margin:0 0 12px;color:#f4f1e8}.wref{color:var(--gold);font-weight:700;letter-spacing:.08em;margin-bottom:26px}.wbtn{width:100%;padding:14px;font-size:16px}.wlink{background:none;border:0;color:#cfd6ea;margin-top:14px;text-decoration:underline;font-size:14px}
 .ptab{width:100%;border-collapse:collapse;margin:8px 0;font-family:system-ui;font-size:14px}
 .ptab td{padding:6px 8px;border-bottom:1px solid var(--line)}.ptab td:last-child{color:var(--mut);text-align:right}
 @media print{body.pr1 #main>*:not(.pr-on){display:none!important}.pr-on{border:0!important}header,nav,.tabs,.btn,textarea,.note{display:none!important}body{background:#fff}.card{break-inside:avoid}}
@@ -149,7 +164,7 @@ function doReset(){
   var em=$('#le').value.trim();if(!em){$('#lerr').textContent='Type your email above, then tap Forgot password.';return}
   FB.sendPasswordResetEmail(FB.auth,em).then(function(){$('#lerr').style.color='var(--ok)';$('#lerr').textContent='A reset link was sent to your email.'}).catch(showErr);
 }
-function logout(){FB.signOut(FB.auth)}
+function logout(){WELCOMED=false;var w=document.getElementById('welc');if(w)w.remove();FB.signOut(FB.auth)}
 function unsubAll(){UNSUBS.forEach(function(f){try{f()}catch(e){}});UNSUBS=[];SRC={}}
 function resetData(){['users','plans','reports','rosters','appts','prayers','news','joins','media','days','slots','compiled'].forEach(function(k){S[k]=[]})}
 function sortC(a){return a.sort(function(x,y){return (x.createdAt||0)-(y.createdAt||0)})}
@@ -193,7 +208,7 @@ function startSession(user){
 }
 function stopSession(){if(SELF){try{SELF()}catch(e){}SELF=null}unsubAll();resetData();S.me=null;S.myDoc=null;S.view='home'}
 function refresh(force){
-  if(!force){var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return}
+  if(!force){var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;if(S.view==='bible'&&BIB.mode==='read')return}
   render();
 }
 if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
@@ -206,7 +221,7 @@ window.boot=function(){
 // ---------- shell ----------
 function navFor(r){
   var u=me();
-  var base=[['home','⌂','Home'],['media','🎧',tabName(),newMedia()],['info','ℹ','Ministry'],['appt','📅','Appointments'],['prayer','🙏','Prayer']];
+  var base=[['home','⌂','Home'],['media','🎧',tabName(),newMedia()],['bible','📖','Bible'],['info','ℹ','Ministry'],['appt','📅','Appointments'],['prayer','🙏','Prayer']];
   if(r==='leader')base.push(['plan','📝','Action plan'],['report','📊','Reports'],['roster','👥','Sunday team'],['members','🤝','New members',newJoins(u)]);
   if(can(u,'read')||can(u,'conf')||can(u,'appt'))base.push(['review','✔','Review']);
   if(can(u,'admin'))base.push(['members','🤝','Members',newJoins(u)],['news','📢','Announce'],['people','👥','People']);
@@ -217,15 +232,17 @@ function render(){
   var u=S.me?me():null;if(!u){renderLogin();return}
   var nav=navFor(u.role);
   if(!nav.some(function(n){return n[0]===S.view}))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v3</small></div><div class="sp"></div><button onclick="logout()">Sign out</button></header>'+
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v5</small></div><div class="sp"></div><button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
   var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
+  if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}
+  maybeWelcome(u);
 }
 
 // ---------- views ----------
 var VIEWS={};
 VIEWS.home=function(u){
-  var h='<div class="hero"><h2>Welcome, '+esc(u.name.split(' ')[0])+'</h2><p>Grow in faith, serve with joy, stay connected.</p></div>';
+  var h='<div class="hero"><h2>Welcome, '+esc(u.name.split(' ')[0])+'</h2><p>Grow in faith, serve with joy, stay connected.</p></div>'+votdCard();
   var tiles=[];
   if(can(u,'read')){
     tiles.push([S.compiled.filter(function(c){return c.status==='sent'}).length,'Monthly packs awaiting final approval'],[S.plans.filter(function(p){return p.status==='submitted'}).length,'Plans to review'],[S.reports.filter(function(p){return p.status==='submitted'}).length,'Reports to review'],[S.rosters.filter(function(p){return p.status==='submitted'}).length,'Sunday teams to review']);
@@ -683,6 +700,182 @@ function compiledTab(u){
   h+=l.length?l.map(function(c){return compiledCard(c,u)}).join(''):empty('No monthly pack yet.');
   return h;
 }
+var VERSES=[{"b": "John", "c": 3, "v": "16", "r": "John 3:16", "t": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life."}, {"b": "Psalms", "c": 23, "v": "1", "r": "Psalm 23:1", "t": "The LORD is my shepherd; I shall not want."}, {"b": "Jeremiah", "c": 29, "v": "11", "r": "Jeremiah 29:11", "t": "For I know the thoughts that I think toward you, saith the LORD, thoughts of peace, and not of evil, to give you an expected end."}, {"b": "Philippians", "c": 4, "v": "13", "r": "Philippians 4:13", "t": "I can do all things through Christ which strengtheneth me."}, {"b": "Isaiah", "c": 41, "v": "10", "r": "Isaiah 41:10", "t": "Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee; yea, I will uphold thee with the right hand of my righteousness."}, {"b": "Proverbs", "c": 3, "v": "5-6", "r": "Proverbs 3:5-6", "t": "Trust in the LORD with all thine heart; and lean not unto thine own understanding. In all thy ways acknowledge him, and he shall direct thy paths."}, {"b": "Romans", "c": 8, "v": "28", "r": "Romans 8:28", "t": "And we know that all things work together for good to them that love God, to them who are the called according to his purpose."}, {"b": "Joshua", "c": 1, "v": "9", "r": "Joshua 1:9", "t": "Have not I commanded thee? Be strong and of a good courage; be not afraid, neither be thou dismayed: for the LORD thy God is with thee whithersoever thou goest."}, {"b": "Psalms", "c": 46, "v": "1", "r": "Psalm 46:1", "t": "God is our refuge and strength, a very present help in trouble."}, {"b": "Matthew", "c": 11, "v": "28", "r": "Matthew 11:28", "t": "Come unto me, all ye that labour and are heavy laden, and I will give you rest."}, {"b": "Psalms", "c": 121, "v": "1-2", "r": "Psalm 121:1-2", "t": "I will lift up mine eyes unto the hills, from whence cometh my help. My help cometh from the LORD, which made heaven and earth."}, {"b": "Isaiah", "c": 40, "v": "31", "r": "Isaiah 40:31", "t": "But they that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint."}, {"b": "2 Timothy", "c": 1, "v": "7", "r": "2 Timothy 1:7", "t": "For God hath not given us the spirit of fear; but of power, and of love, and of a sound mind."}, {"b": "Psalms", "c": 118, "v": "24", "r": "Psalm 118:24", "t": "This is the day which the LORD hath made; we will rejoice and be glad in it."}, {"b": "Lamentations", "c": 3, "v": "22-23", "r": "Lamentations 3:22-23", "t": "It is of the LORD's mercies that we are not consumed, because his compassions fail not. They are new every morning: great is thy faithfulness."}, {"b": "Numbers", "c": 6, "v": "24-26", "r": "Numbers 6:24-26", "t": "The LORD bless thee, and keep thee: The LORD make his face shine upon thee, and be gracious unto thee: The LORD lift up his countenance upon thee, and give thee peace."}, {"b": "1 Peter", "c": 5, "v": "7", "r": "1 Peter 5:7", "t": "Casting all your care upon him; for he careth for you."}, {"b": "Psalms", "c": 37, "v": "4-5", "r": "Psalm 37:4-5", "t": "Delight thyself also in the LORD; and he shall give thee the desires of thine heart. Commit thy way unto the LORD; trust also in him; and he shall bring it to pass."}, {"b": "Matthew", "c": 6, "v": "33", "r": "Matthew 6:33", "t": "But seek ye first the kingdom of God, and his righteousness; and all these things shall be added unto you."}, {"b": "Philippians", "c": 4, "v": "6-7", "r": "Philippians 4:6-7", "t": "Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God. And the peace of God, which passeth all understanding, shall keep your hearts and minds through Christ Jesus."}, {"b": "Psalms", "c": 27, "v": "1", "r": "Psalm 27:1", "t": "The LORD is my light and my salvation; whom shall I fear? the LORD is the strength of my life; of whom shall I be afraid?"}, {"b": "Zephaniah", "c": 3, "v": "17", "r": "Zephaniah 3:17", "t": "The LORD thy God in the midst of thee is mighty; he will save, he will rejoice over thee with joy; he will rest in his love, he will joy over thee with singing."}, {"b": "John", "c": 14, "v": "27", "r": "John 14:27", "t": "Peace I leave with you, my peace I give unto you: not as the world giveth, give I unto you. Let not your heart be troubled, neither let it be afraid."}, {"b": "Psalms", "c": 100, "v": "4", "r": "Psalm 100:4", "t": "Enter into his gates with thanksgiving, and into his courts with praise: be thankful unto him, and bless his name."}, {"b": "Hebrews", "c": 11, "v": "1", "r": "Hebrews 11:1", "t": "Now faith is the substance of things hoped for, the evidence of things not seen."}, {"b": "Romans", "c": 15, "v": "13", "r": "Romans 15:13", "t": "Now the God of hope fill you with all joy and peace in believing, that ye may abound in hope, through the power of the Holy Ghost."}, {"b": "Psalms", "c": 34, "v": "8", "r": "Psalm 34:8", "t": "O taste and see that the LORD is good: blessed is the man that trusteth in him."}, {"b": "Isaiah", "c": 26, "v": "3", "r": "Isaiah 26:3", "t": "Thou wilt keep him in perfect peace, whose mind is stayed on thee: because he trusteth in thee."}, {"b": "Deuteronomy", "c": 31, "v": "6", "r": "Deuteronomy 31:6", "t": "Be strong and of a good courage, fear not, nor be afraid of them: for the LORD thy God, he it is that doth go with thee; he will not fail thee, nor forsake thee."}, {"b": "Matthew", "c": 28, "v": "20", "r": "Matthew 28:20", "t": "And, lo, I am with you alway, even unto the end of the world. Amen."}, {"b": "Psalms", "c": 119, "v": "105", "r": "Psalm 119:105", "t": "Thy word is a lamp unto my feet, and a light unto my path."}, {"b": "John", "c": 8, "v": "12", "r": "John 8:12", "t": "Then spake Jesus again unto them, saying, I am the light of the world: he that followeth me shall not walk in darkness, but shall have the light of life."}, {"b": "Galatians", "c": 6, "v": "9", "r": "Galatians 6:9", "t": "And let us not be weary in well doing: for in due season we shall reap, if we faint not."}, {"b": "Psalms", "c": 91, "v": "1-2", "r": "Psalm 91:1-2", "t": "He that dwelleth in the secret place of the most High shall abide under the shadow of the Almighty. I will say of the LORD, He is my refuge and my fortress: my God; in him will I trust."}, {"b": "1 Corinthians", "c": 15, "v": "58", "r": "1 Corinthians 15:58", "t": "Therefore, my beloved brethren, be ye stedfast, unmoveable, always abounding in the work of the Lord, forasmuch as ye know that your labour is not in vain in the Lord."}, {"b": "Ephesians", "c": 2, "v": "8-9", "r": "Ephesians 2:8-9", "t": "For by grace are ye saved through faith; and that not of yourselves: it is the gift of God: Not of works, lest any man should boast."}, {"b": "Romans", "c": 12, "v": "12", "r": "Romans 12:12", "t": "Rejoicing in hope; patient in tribulation; continuing instant in prayer."}, {"b": "Psalms", "c": 133, "v": "1", "r": "Psalm 133:1", "t": "Behold, how good and how pleasant it is for brethren to dwell together in unity!"}, {"b": "Hebrews", "c": 10, "v": "24-25", "r": "Hebrews 10:24-25", "t": "And let us consider one another to provoke unto love and to good works: Not forsaking the assembling of ourselves together, as the manner of some is; but exhorting one another: and so much the more, as ye see the day approaching."}, {"b": "Acts", "c": 1, "v": "8", "r": "Acts 1:8", "t": "But ye shall receive power, after that the Holy Ghost is come upon you: and ye shall be witnesses unto me both in Jerusalem, and in all Judaea, and in Samaria, and unto the uttermost part of the earth."}, {"b": "Matthew", "c": 5, "v": "16", "r": "Matthew 5:16", "t": "Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven."}, {"b": "Psalms", "c": 139, "v": "14", "r": "Psalm 139:14", "t": "I will praise thee; for I am fearfully and wonderfully made: marvellous are thy works; and that my soul knoweth right well."}, {"b": "John", "c": 15, "v": "5", "r": "John 15:5", "t": "I am the vine, ye are the branches: He that abideth in me, and I in him, the same bringeth forth much fruit: for without me ye can do nothing."}, {"b": "Micah", "c": 6, "v": "8", "r": "Micah 6:8", "t": "He hath shewed thee, O man, what is good; and what doth the LORD require of thee, but to do justly, and to love mercy, and to walk humbly with thy God?"}, {"b": "Romans", "c": 5, "v": "8", "r": "Romans 5:8", "t": "But God commendeth his love toward us, in that, while we were yet sinners, Christ died for us."}, {"b": "1 John", "c": 4, "v": "19", "r": "1 John 4:19", "t": "We love him, because he first loved us."}, {"b": "Psalms", "c": 16, "v": "11", "r": "Psalm 16:11", "t": "Thou wilt shew me the path of life: in thy presence is fulness of joy; at thy right hand there are pleasures for evermore."}, {"b": "James", "c": 1, "v": "5", "r": "James 1:5", "t": "If any of you lack wisdom, let him ask of God, that giveth to all men liberally, and upbraideth not; and it shall be given him."}, {"b": "Isaiah", "c": 43, "v": "2", "r": "Isaiah 43:2", "t": "When thou passest through the waters, I will be with thee; and through the rivers, they shall not overflow thee: when thou walkest through the fire, thou shalt not be burned; neither shall the flame kindle upon thee."}];
+var BOOKS=[["Genesis", "GEN", 50, "Gen"], ["Exodus", "EXO", 40, "Exo"], ["Leviticus", "LEV", 27, "Lev"], ["Numbers", "NUM", 36, "Num"], ["Deuteronomy", "DEU", 34, "Deut"], ["Joshua", "JOS", 24, "Josh"], ["Judges", "JDG", 21, "Judg"], ["Ruth", "RUT", 4, "Ruth"], ["1 Samuel", "1SA", 31, "1 Sam"], ["2 Samuel", "2SA", 24, "2 Sam"], ["1 Kings", "1KI", 22, "1 Kgs"], ["2 Kings", "2KI", 25, "2 Kgs"], ["1 Chronicles", "1CH", 29, "1 Chr"], ["2 Chronicles", "2CH", 36, "2 Chr"], ["Ezra", "EZR", 10, "Ezra"], ["Nehemiah", "NEH", 13, "Neh"], ["Esther", "EST", 10, "Esth"], ["Job", "JOB", 42, "Job"], ["Psalms", "PSA", 150, "Ps"], ["Proverbs", "PRO", 31, "Prov"], ["Ecclesiastes", "ECC", 12, "Eccl"], ["Song of Solomon", "SNG", 8, "Song"], ["Isaiah", "ISA", 66, "Isa"], ["Jeremiah", "JER", 52, "Jer"], ["Lamentations", "LAM", 5, "Lam"], ["Ezekiel", "EZK", 48, "Ezek"], ["Daniel", "DAN", 12, "Dan"], ["Hosea", "HOS", 14, "Hos"], ["Joel", "JOL", 3, "Joel"], ["Amos", "AMO", 9, "Amos"], ["Obadiah", "OBA", 1, "Obad"], ["Jonah", "JON", 4, "Jonah"], ["Micah", "MIC", 7, "Mic"], ["Nahum", "NAM", 3, "Nah"], ["Habakkuk", "HAB", 3, "Hab"], ["Zephaniah", "ZEP", 3, "Zeph"], ["Haggai", "HAG", 2, "Hag"], ["Zechariah", "ZEC", 14, "Zech"], ["Malachi", "MAL", 4, "Mal"], ["Matthew", "MAT", 28, "Matt"], ["Mark", "MRK", 16, "Mark"], ["Luke", "LUK", 24, "Luke"], ["John", "JHN", 21, "John"], ["Acts", "ACT", 28, "Acts"], ["Romans", "ROM", 16, "Rom"], ["1 Corinthians", "1CO", 16, "1 Cor"], ["2 Corinthians", "2CO", 13, "2 Cor"], ["Galatians", "GAL", 6, "Gal"], ["Ephesians", "EPH", 6, "Eph"], ["Philippians", "PHP", 4, "Phil"], ["Colossians", "COL", 4, "Col"], ["1 Thessalonians", "1TH", 5, "1 Thess"], ["2 Thessalonians", "2TH", 3, "2 Thess"], ["1 Timothy", "1TI", 6, "1 Tim"], ["2 Timothy", "2TI", 4, "2 Tim"], ["Titus", "TIT", 3, "Titus"], ["Philemon", "PHM", 1, "Phlm"], ["Hebrews", "HEB", 13, "Heb"], ["James", "JAS", 5, "Jas"], ["1 Peter", "1PE", 5, "1 Pet"], ["2 Peter", "2PE", 3, "2 Pet"], ["1 John", "1JN", 5, "1 John"], ["2 John", "2JN", 1, "2 John"], ["3 John", "3JN", 1, "3 John"], ["Jude", "JUD", 1, "Jude"], ["Revelation", "REV", 22, "Rev"]];
+// ---------- Holy Bible ----------
+function ls(k,v){
+  try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}
+  catch(e){if(v!==undefined){try{Object.keys(localStorage).filter(function(x){return x.indexOf('elim_bib|')===0}).forEach(function(x){localStorage.removeItem(x)});localStorage.setItem(k,v)}catch(e2){}}}
+  return null;
+}
+var TRANS=[['kjv','English · King James Version'],['web','English · World English Bible'],['bsb','English · Berean Standard Bible'],['asv','English · American Standard'],['bbe','English · Basic English'],['gb:ls1910','Français · Louis Segond 1910'],['gb:martin','Français · Martin 1744'],['luther1912','Deutsch · Luther 1912'],['gb:schlachter','Deutsch · Schlachter'],['swahili','Kiswahili']];
+function trCode(){return BIB.tr.replace('gb:','').toUpperCase()}
+function findVerses(o,d){
+  if(!o||typeof o!=='object'||d>4)return null;
+  var a=Array.isArray(o)?o:null;
+  if(!a&&o.verses&&typeof o.verses==='object'&&!Array.isArray(o.verses))a=Object.keys(o.verses).map(function(k){return o.verses[k]});
+  if(!a&&Array.isArray(o.verses))a=o.verses;
+  if(a&&a.length&&a[0]&&typeof a[0]==='object'&&('text' in a[0])&&('verse' in a[0]))return a;
+  var ks=Object.keys(o);for(var i=0;i<ks.length;i++){var r=findVerses(o[ks[i]],d+1);if(r)return r}
+  return null;
+}
+var BIB={mode:'home',tr:ls('elim_bib_tr')||'kjv',tst:'OT',bi:-1,ch:0,verses:[],loading:false,err:'',size:+ls('elim_bib_size')||19,sel:[],focus:[]};
+var WELCOMED=false;
+function bibHL(){try{return JSON.parse(ls('elim_bib_hl')||'{}')}catch(e){return {}}}
+function bookIdx(name){for(var i=0;i<BOOKS.length;i++)if(BOOKS[i][0]===name)return i;return -1}
+function trName(){var t=TRANS.filter(function(x){return x[0]===BIB.tr})[0];return t?t[1]:BIB.tr}
+function dayNo(){var d=new Date();return Math.floor((d-new Date(d.getFullYear(),0,0))/86400000)}
+function votd(){return VERSES[dayNo()%VERSES.length]}
+function welcomeVerse(uid){var h=0,s=String(uid||'');for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%100000;return VERSES[(dayNo()+h)%VERSES.length]}
+function parseV(j){var a=findVerses(j,0)||[];return a.map(function(x){return [x.verse,String(x.text||'').replace(/\s+/g,' ').trim()]}).filter(function(x){return x[1]})}
+function bibGet(tr,bi,ch){
+  var b=BOOKS[bi],key='elim_bib|'+tr+'|'+b[1]+'|'+ch,c=ls(key);
+  if(c){try{var p=JSON.parse(c);if(p.length)return Promise.resolve(p)}catch(e){}}
+  function get(u){return fetch(u).then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(parseV)}
+  if(tr.indexOf('gb:')===0)return get('https://api.getbible.net/v3/'+tr.slice(3)+'/'+(bi+1)+'/'+ch+'.json').then(function(v){if(!v.length)throw new Error('empty');ls(key,JSON.stringify(v));return v});
+  return get('https://bible-api.com/data/'+tr+'/'+b[1]+'/'+ch).then(function(v){if(!v.length)throw new Error('empty');return v}).catch(function(){
+    var ref=b[2]===1?b[0]+' 1:1-200':b[0]+' '+ch;
+    return get('https://bible-api.com/'+encodeURIComponent(ref)+'?translation='+tr);
+  }).then(function(v){if(!v.length)throw new Error('empty');ls(key,JSON.stringify(v));return v});
+}
+function openChapter(bi,ch,focus){
+  BIB.mode='read';BIB.bi=bi;BIB.ch=ch;BIB.verses=[];BIB.loading=true;BIB.err='';BIB.sel=[];BIB.focus=focus||[];
+  ls('elim_bib_last',JSON.stringify({bi:bi,ch:ch}));
+  S.view='bible';render();window.scrollTo(0,0);
+  var tr=BIB.tr,mine=bi+'|'+ch;
+  bibGet(tr,bi,ch).then(function(v){
+    if(BIB.bi+'|'+BIB.ch!==mine)return;BIB.verses=v;BIB.loading=false;
+    if(S.view==='bible'){render();if(BIB.focus.length){var e=document.querySelector('.vv[data-v="'+BIB.focus[0]+'"]');if(e)e.scrollIntoView({block:'center'})}}
+  }).catch(function(){
+    if(BIB.bi+'|'+BIB.ch!==mine)return;BIB.loading=false;BIB.err='Could not load this chapter. Check your internet connection and try again.';
+    if(S.view==='bible')render();
+  });
+}
+function bibStep(d){
+  var bi=BIB.bi,ch=BIB.ch+d;
+  if(ch<1){bi--;if(bi<0)return;ch=BOOKS[bi][2]}
+  else if(ch>BOOKS[bi][2]){bi++;if(bi>=BOOKS.length)return;ch=1}
+  openChapter(bi,ch);
+}
+function bibTr(v){BIB.tr=v;ls('elim_bib_tr',v);if(BIB.mode==='read')openChapter(BIB.bi,BIB.ch,BIB.focus);else render()}
+function bibSize(d){BIB.size=Math.max(15,Math.min(30,BIB.size+d));ls('elim_bib_size',String(BIB.size));var r=document.querySelector('.rd');if(r)r.style.fontSize=BIB.size+'px'}
+function bibHome(){BIB.mode='home';BIB.sel=[];render();window.scrollTo(0,0)}
+function bibBook(i){BIB.mode='book';BIB.bi=i;render();window.scrollTo(0,0)}
+function bibTst(t){BIB.tst=t;render()}
+function findBook(s){
+  s=String(s).toLowerCase().replace(/\./g,'').replace(/\s+/g,' ').trim();
+  s=s.replace(/^(first|1st|i) /,'1 ').replace(/^(second|2nd|ii) /,'2 ').replace(/^(third|3rd|iii) /,'3 ').replace(/^([123])(?=[a-z])/,'$1 ');
+  if(s==='psalm'||s==='psalms'||s==='ps')return bookIdx('Psalms');
+  if(s==='song'||s==='songs'||s==='song of songs')return bookIdx('Song of Solomon');
+  var i,n;
+  for(i=0;i<BOOKS.length;i++){if(BOOKS[i][0].toLowerCase()===s||BOOKS[i][3].toLowerCase().replace(/\./g,'')===s)return i}
+  if(s.length<2)return -1;
+  for(i=0;i<BOOKS.length;i++){n=BOOKS[i][0].toLowerCase();if(n.indexOf(s)===0)return i}
+  return -1;
+}
+function bibSearch(){
+  var q=($('#bq').value||'').trim(),m=q.match(/^([1-3]?\s*[a-zA-Z][a-zA-Z .]*?)\s*(\d+)?\s*(?::\s*(\d+)(?:\s*-\s*(\d+))?)?$/);
+  if(!m){alert2('Type a book and chapter, for example John 3:16 or Psalm 23.');return}
+  var bi=findBook(m[1]);
+  if(bi<0){alert2('I could not find that book. Try for example "John 3" or "1 Corinthians 13".');return}
+  if(!m[2]){bibBook(bi);return}
+  var ch=+m[2];if(ch<1||ch>BOOKS[bi][2]){alert2(BOOKS[bi][0]+' has '+BOOKS[bi][2]+' chapter'+(BOOKS[bi][2]>1?'s':'')+'.');return}
+  var f=[];if(m[3]){var a=+m[3],z=m[4]?+m[4]:a;for(var k=a;k<=z&&k<a+40;k++)f.push(k)}
+  openChapter(bi,ch,f);
+}
+function bibSelVerse(el){
+  var v=+el.getAttribute('data-v'),i=BIB.sel.indexOf(v);
+  if(i<0){BIB.sel.push(v);el.classList.add('sel')}else{BIB.sel.splice(i,1);el.classList.remove('sel')}
+  BIB.sel.sort(function(a,b){return a-b});bibBar();
+}
+function bibRef(){
+  var s=BIB.sel,b=BOOKS[BIB.bi][0],r=b+' '+BIB.ch+':',a=s[0],i=0,parts=[];
+  while(i<s.length){var j=i;while(j+1<s.length&&s[j+1]===s[j]+1)j++;parts.push(s[i]===s[j]?String(s[i]):s[i]+'-'+s[j]);i=j+1}
+  return r+parts.join(',');
+}
+function bibText(){
+  var t=BIB.sel.map(function(n){var x=BIB.verses.filter(function(y){return +y[0]===n})[0];return x?x[1]:''}).join(' ');
+  return '“'+t+'” — '+bibRef()+' ('+trCode()+')';
+}
+function bibBar(){
+  var b=document.getElementById('bibbar');
+  if(!BIB.sel.length){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.id='bibbar';document.body.appendChild(b)}
+  b.innerHTML='<span>'+esc(bibRef())+'</span><button onclick="bibHighlight()">Highlight</button><button onclick="bibCopy()">Copy</button><button onclick="bibShare()">Share</button><button onclick="bibClear()" aria-label="Clear">✕</button>';
+}
+function bibClear(){BIB.sel=[];document.querySelectorAll('.vv.sel').forEach(function(e){e.classList.remove('sel')});bibBar()}
+function bibHighlight(){
+  var hl=bibHL(),id=BOOKS[BIB.bi][1]+'|'+BIB.ch+'|',allOn=BIB.sel.every(function(n){return hl[id+n]});
+  BIB.sel.forEach(function(n){
+    var e=document.querySelector('.vv[data-v="'+n+'"]');
+    if(allOn){delete hl[id+n];if(e)e.classList.remove('hl')}
+    else{var x=BIB.verses.filter(function(y){return +y[0]===n})[0];hl[id+n]={r:BOOKS[BIB.bi][0]+' '+BIB.ch+':'+n,t:x?x[1]:'',bi:BIB.bi,ch:BIB.ch,v:n};if(e)e.classList.add('hl')}
+  });
+  ls('elim_bib_hl',JSON.stringify(hl));bibClear();ok2(allOn?'Highlight removed.':'Highlighted. Find it on the Bible home page.');
+}
+function bibCopy(){
+  var t=bibText();
+  function fb(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove()}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).catch(fb);else fb();
+  ok2('Copied.');bibClear();
+}
+function bibShare(){
+  var t=bibText();
+  if(navigator.share){navigator.share({text:t}).catch(function(){});bibClear()}else bibCopy();
+}
+function shareVerse(i){
+  var v=VERSES[i],t='“'+v.t+'” — '+v.r+' (KJV)';
+  if(navigator.share)navigator.share({text:t}).catch(function(){});
+  else{var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove();ok2('Verse copied.')}
+}
+function readVerse(i){var v=VERSES[i],bi=bookIdx(v.b),a=parseInt(v.v,10),z=v.v.indexOf('-')>0?parseInt(v.v.split('-')[1],10):a,f=[];for(var k=a;k<=z;k++)f.push(k);closeWelcome();openChapter(bi,v.c,f)}
+function votdCard(){
+  var v=votd(),i=VERSES.indexOf(v);
+  return '<div class="vcard"><div class="vlab">VERSE OF THE DAY</div><p class="vtxt">“'+esc(v.t)+'”</p><div class="vref">'+esc(v.r)+'</div><button class="btn sm gold" onclick="readVerse('+i+')">Read the chapter</button> <button class="btn sm ghost" onclick="shareVerse('+i+')">Share</button></div>';
+}
+function closeWelcome(){var w=document.getElementById('welc');if(w){w.classList.add('out');setTimeout(function(){w.remove()},300)}}
+function showWelcome(u){
+  var v=welcomeVerse(S.me),i=VERSES.indexOf(v),w=document.createElement('div');w.id='welc';
+  w.innerHTML='<div class="wbox"><img src="'+ICON+'" alt="" class="wlogo"><div class="wsmall">ELIM INTERNATIONAL MINISTRIES</div><h2>Welcome, '+esc(u.name.split(' ')[0])+'</h2><div class="wline"></div><p class="wverse">“'+esc(v.t)+'”</p><div class="wref">'+esc(v.r)+'</div><button class="btn gold wbtn" onclick="closeWelcome()">Amen · Enter</button><button class="wlink" onclick="readVerse('+i+')">Read this chapter in the Bible</button></div>';
+  document.body.appendChild(w);
+}
+function maybeWelcome(u){if(!WELCOMED){WELCOMED=true;showWelcome(u)}}
+VIEWS.bible=function(u){
+  var h='';
+  var trSel='<select class="trsel" onchange="bibTr(this.value)" aria-label="Translation">'+TRANS.map(function(t){return '<option value="'+t[0]+'"'+(t[0]===BIB.tr?' selected':'')+'>'+t[1]+'</option>'}).join('')+'</select>';
+  if(BIB.mode==='read'){
+    var b=BOOKS[BIB.bi];
+    h+='<div class="rtop"><button class="btn sm ghost" onclick="bibBook('+BIB.bi+')">‹ '+esc(b[0])+'</button>'+trSel+'<span class="szb"><button onclick="bibSize(-1)" aria-label="Smaller text">A−</button><button onclick="bibSize(1)" aria-label="Larger text">A+</button></span></div>';
+    h+='<div class="chead"><div class="cb">'+esc(b[0]).toUpperCase()+'</div><div class="cn">'+BIB.ch+'</div><div class="cdiv"></div></div>';
+    if(BIB.loading)h+='<p class="empty">Opening the chapter…</p>';
+    else if(BIB.err)h+='<div class="card"><p>'+esc(BIB.err)+'</p><button class="btn gold" onclick="openChapter('+BIB.bi+','+BIB.ch+')">Try again</button></div>';
+    else{
+      var hl=bibHL(),id=b[1]+'|'+BIB.ch+'|';
+      h+='<div class="rd" style="font-size:'+BIB.size+'px">'+BIB.verses.map(function(x){return '<div class="vv'+(hl[id+x[0]]?' hl':'')+(BIB.focus.indexOf(+x[0])>=0?' focus':'')+'" data-v="'+x[0]+'" onclick="bibSelVerse(this)"><sup>'+x[0]+'</sup>'+esc(x[1])+'</div>'}).join('')+'</div>';
+      h+='<p class="meta" style="text-align:center">Tap a verse to highlight, copy or share it. '+esc(trName())+'.</p>';
+    }
+    h+='<div class="pn"><button class="btn" onclick="bibStep(-1)">‹ Previous</button><button class="btn" onclick="bibStep(1)">Next ›</button></div>';
+    return h;
+  }
+  if(BIB.mode==='book'){
+    var bk=BOOKS[BIB.bi],g='';
+    for(var c=1;c<=bk[2];c++)g+='<button onclick="openChapter('+BIB.bi+','+c+')">'+c+'</button>';
+    return '<div class="rtop"><button class="btn sm ghost" onclick="bibHome()">‹ All books</button>'+trSel+'</div><div class="chead"><div class="cb">'+(BIB.bi<39?'OLD TESTAMENT':'NEW TESTAMENT')+'</div><div class="cn" style="font-size:34px">'+esc(bk[0])+'</div><div class="cdiv"></div></div><p class="meta" style="text-align:center">Choose a chapter</p><div class="chs">'+g+'</div>';
+  }
+  var last=null;try{last=JSON.parse(ls('elim_bib_last')||'null')}catch(e){}
+  h+='<div class="bib-hero"><div class="bsm">THE</div><h2>Holy Bible</h2><p>66 books · every chapter, free to read</p>'+trSel+'</div>';
+  h+='<div class="card"><label>Go to a passage</label><div class="srow"><input id="bq" placeholder="e.g. John 3:16 or Psalm 23" onkeydown="if(event.key===\'Enter\')bibSearch()"><button class="btn gold" onclick="bibSearch()">Go</button></div></div>';
+  if(last&&BOOKS[last.bi])h+='<button class="btn cont" onclick="openChapter('+last.bi+','+last.ch+')">Continue reading · '+esc(BOOKS[last.bi][0])+' '+last.ch+' ›</button>';
+  h+=votdCard();
+  h+='<div class="card"><h3>Kinyarwanda &amp; Kirundi</h3><p class="meta">These Bibles are read on the free Bible.com app and website (opens in a new tab).</p><a class="btn sm gold" target="_blank" rel="noopener" href="https://www.bible.com/versions/430-kbnt-kinyarwanda-bibiliya-ntagatifu">Kinyarwanda Bible</a> <a class="btn sm gold" target="_blank" rel="noopener" href="https://www.bible.com/versions/3264-bkc-bibiliya-mu-kirundi-coroshe">Kirundi Bible</a></div>';
+  h+='<div class="seg"><button class="'+(BIB.tst==='OT'?'on':'')+'" onclick="bibTst(\'OT\')">Old Testament</button><button class="'+(BIB.tst==='NT'?'on':'')+'" onclick="bibTst(\'NT\')">New Testament</button></div>';
+  var from=BIB.tst==='OT'?0:39,to=BIB.tst==='OT'?39:66,bs='';
+  for(var i=from;i<to;i++)bs+='<button onclick="bibBook('+i+')">'+esc(BOOKS[i][0])+'<small>'+BOOKS[i][2]+' ch.</small></button>';
+  h+='<div class="bk">'+bs+'</div>';
+  var hl2=bibHL(),keys=Object.keys(hl2);
+  if(keys.length)h+='<h3 style="margin-top:20px">My highlights</h3>'+keys.slice(-20).reverse().map(function(k){var x=hl2[k];return '<div class="card hlc" onclick="openChapter('+x.bi+','+x.ch+',['+x.v+'])"><b>'+esc(x.r)+'</b><br><span class="meta">'+esc((x.t||'').slice(0,140))+'</span></div>'}).join('');
+  return h;
+};
 VIEWS.people=function(){
   var h='<h2>People &amp; roles</h2><p class="meta">Assign roles so each person sees the right tools.</p>';
   h+=S.users.map(function(x){return '<div class="card"><b>'+esc(x.name)+'</b><div class="row"><div><label>Role</label><select onchange="setRole(\''+x.id+'\',this.value)">'+Object.keys(ROLES).map(function(r){return '<option value="'+r+'"'+(x.role===r?' selected':'')+'>'+ROLES[r]+'</option>'}).join('')+'</select></div><div><label>Department</label><select onchange="setDept(\''+x.id+'\',this.value)"><option value="">-</option>'+DEPTS.map(function(d){return '<option'+(x.dept===d?' selected':'')+'>'+esc(d)+'</option>'}).join('')+'</select></div></div>'+(x.role==='bishop'||x.role==='senior'?'':'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.conf?' checked':'')+' onchange="setConf(\''+x.id+'\',this.checked)">Can see confidential pastoral items (appointments, private prayers)</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.book||x.conf?' checked':'')+(x.conf?' disabled':'')+' onchange="setBook(\''+x.id+'\',this.checked)">Members can book appointments with this person</label>')+'</div>'}).join('');
