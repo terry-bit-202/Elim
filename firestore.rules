@@ -183,6 +183,17 @@ service cloud.firestore {
       allow create, update: if (isLeader() || isFinal()) && newData().keys().hasOnly(['list']);
     }
 
+    // ---------- phones that want announcement alerts ----------
+    // One record per phone (the record name is the phone's alert address).
+    // Nobody can read the list from the app; only the GitHub alert job can.
+    match /pushTokens/{token} {
+      allow create, update: if signedIn()
+        && newData().keys().hasOnly(['uid', 'at'])
+        && newData().uid == uid()
+        && newData().at is number;
+      allow delete: if signedIn() && oldData().uid == uid();
+    }
+
     // Anything not listed above is closed.
   }
 }

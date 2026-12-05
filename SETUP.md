@@ -92,10 +92,94 @@ Only needed if you ever create a new Firebase project.
 
 ---
 
+## 5. Announcement alerts on members' phones
+
+When the Bishop publishes an announcement, members now see a **New** label and
+a red number on **Home**. Members who tap **Turn on alerts** on the Home page
+also get a phone alert while the app is open. That part works already, with no
+setup.
+
+To also alert phones when the app is **closed**, GitHub checks for new
+announcements every 15 minutes and sends the alerts. It is free. You set it up
+once (about 15 minutes):
+
+**A. Get the alert key from Firebase**
+
+1. Open **https://console.firebase.google.com** and click **elim-app-224f8**.
+2. Click the gear icon next to **Project Overview** → **Project settings**.
+3. Open the **Cloud Messaging** tab.
+4. Scroll to **Web configuration** → **Web Push certificates** and click
+   **Generate key pair**.
+5. Copy the long key that appears. This key is not secret. Send it to your
+   helper, or paste it into `index.html` between the quotes of
+   `var PUSH_KEY="";` near the top.
+
+**B. Give GitHub permission to send alerts**
+
+1. Still in **Project settings**, open the **Service accounts** tab.
+2. Click **Generate new private key**, then **Generate key**. A small file
+   ending in `.json` downloads. **This file is a password: never share it,
+   email it or upload it anywhere except the step below.**
+3. Open the file with Notepad (Windows) or TextEdit (Mac) and copy everything.
+4. On GitHub, open this repository → **Settings** → **Secrets and variables** →
+   **Actions** → **New repository secret**.
+5. Name: `FIREBASE_SERVICE_ACCOUNT`. Secret: paste everything. Click
+   **Add secret**.
+6. Delete the downloaded `.json` file from your computer (and empty the bin).
+
+**C. Publish the updated security rules** (same steps as part 1). The new rules
+let each phone sign up for alerts.
+
+**D. Test it**
+
+1. On GitHub, open the **Actions** tab. If GitHub asks, click the green button
+   to allow workflows.
+2. In the app, sign in as a member on a phone, tap **Turn on alerts**, then
+   close the app. (On iPhone, first add the app to the Home Screen and open it
+   from there. Alerts on iPhone need iOS 16.4 or newer.)
+3. As the Bishop, publish a test announcement.
+4. On GitHub → **Actions** → **Send announcement alerts** → **Run workflow**
+   to send it straight away, or wait up to 15 minutes. The phone should show
+   the alert. Remove the test announcement afterwards.
+
+Good to know:
+
+- If nobody changes anything in this repository for 60 days, GitHub pauses the
+  15-minute check and emails you. Open **Actions** → **Send announcement
+  alerts** → **Enable workflow** to turn it back on.
+- If the app moves to a new web address, add a GitHub variable named `APP_URL`
+  (Settings → Secrets and variables → Actions → **Variables**) with the new
+  address, so tapping an alert opens the right page.
+- If alerts stop working, open **Actions** and click the newest run of
+  **Send announcement alerts**. The log only shows counts, never names or
+  messages.
+
+---
+
+## 6. Backups
+
+The Bishop sees a **Backup** section at the bottom of the **People** page.
+**Download backup** saves one file with all church records (people, plans,
+reports, Sunday teams, announcements, prayer requests, appointments). The Home
+page reminds the Bishop when the last backup on that device is more than
+14 days old.
+
+- Keep backups somewhere safe and **private**, for example a USB stick or a
+  private folder in Google Drive or OneDrive. They contain private prayer
+  requests.
+- Keep at least the last few files; you can delete very old ones.
+- If records are ever lost, give the newest backup file to your helper; they can
+  put the records back into Firebase.
+- Fully automatic daily backups inside Firebase need the paid **Blaze** plan
+  (it asks for a payment card). The download button above is free.
+
+---
+
 ## Files in this repository
 
 | File | What it is |
 | --- | --- |
 | `index.html` | The whole app |
 | `firestore.rules` | Database security rules (see step 1) |
-| `manifest.webmanifest`, `sw.js`, `icon-*.png`, `apple-touch-icon.png` | Let people install the app on their phone |
+| `manifest.webmanifest`, `sw.js`, `icon-*.png`, `apple-touch-icon.png` | Let people install the app on their phone and show alerts |
+| `.github/workflows/announce.yml`, `tools/` | The free GitHub job that sends announcement alerts (see part 5) |
