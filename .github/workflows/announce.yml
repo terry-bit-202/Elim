@@ -1,0 +1,54 @@
+# Sends phone alerts for new announcements in the Elim app.
+# Free: runs on GitHub every 15 minutes. Does nothing until the
+# FIREBASE_SERVICE_ACCOUNT secret is added (see SETUP.md, part 5).
+name: Send announcement alerts
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch: # lets you press "Run workflow" to send straight away
+
+concurrency:
+  group: announcement-alerts
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check that alerts are set up
+        id: setup
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "Alerts are not set up yet (see SETUP.md, part 5). Nothing to do."
+            echo "ready=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.setup.outputs.ready == 'yes'
+
+      - uses: actions/setup-node@v4
+        if: steps.setup.outputs.ready == 'yes'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/package-lock.json
+
+      - name: Install
+        if: steps.setup.outputs.ready == 'yes'
+        run: npm ci --prefix tools --no-audit --no-fund
+
+      - name: Send alerts
+        if: steps.setup.outputs.ready == 'yes'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          APP_URL: ${{ vars.APP_URL }}
+        run: node tools/send-announcements.mjs
