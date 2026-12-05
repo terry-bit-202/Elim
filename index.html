@@ -320,7 +320,7 @@ VIEWS.members=function(u){
 };
 function apptForm(u){
   var pastors=S.users.filter(function(x){return can(x,'appt')});
-  return '<div class="card"><h3>Request an appointment</h3><label>Who would you like to see?</label><select id="ap_to">'+pastors.map(function(p){return '<option value="'+p.id+'">'+esc(p.name)+'</option>'}).join('')+'</select>'+
+  return '<div class="card"><h3>Request an appointment</h3><label>Who would you like to see?</label><select id="ap_to">'+(pastors.length?pastors.map(function(p){return '<option value="'+p.id+'">'+esc(p.name)+'</option>'}).join(''):'<option value="">No one is available yet</option>')+'</select>'+
   '<div class="row"><div><label>Preferred date</label><input id="ap_d" type="date" min="'+new Date().toISOString().slice(0,10)+'"></div><div><label>Time</label><input id="ap_t" type="time"></div></div>'+
   '<label>Reason</label><select id="ap_r"><option>Counselling</option><option>Prayer</option><option>Marriage / family</option><option>Baptism / membership</option><option>Other</option></select>'+
   '<label>Details (optional)</label><textarea id="ap_n"></textarea><button class="btn gold" onclick="addAppt()">Send request</button></div>';
@@ -332,8 +332,8 @@ VIEWS.appt=function(u){
   return h;
 };
 function addAppt(){
-  var d=$('#ap_d').value;if(!d){alert2('Please choose a date.');return}
-  put(FB.setDoc(FB.doc(FB.db,'appts',newId('appts')),{by:S.me,to:$('#ap_to').value,date:d,time:$('#ap_t').value||'any time',reason:$('#ap_r').value,note:$('#ap_n').value,status:'pending',reply:'',createdAt:Date.now()}),'Appointment request sent.');
+  var d=$('#ap_d').value,to=$('#ap_to')?$('#ap_to').value:'';if(!to){alert2('No pastor is available for appointments yet. Please try again later.');return}if(!d){alert2('Please choose a date.');return}
+  put(FB.setDoc(FB.doc(FB.db,'appts',newId('appts')),{by:S.me,to:to,date:d,time:$('#ap_t').value||'any time',reason:$('#ap_r').value,note:$('#ap_n').value,status:'pending',reply:'',createdAt:Date.now()}),'Appointment request sent.');
 }
 function addPrayer(){
   var t=$('#pr_t').value.trim();if(!t){alert2('Please write your request.');return}
@@ -436,7 +436,7 @@ function apptDo(id,st){put(FB.updateDoc(FB.doc(FB.db,'appts',id),{status:st,repl
 function prayDone(id){put(FB.updateDoc(FB.doc(FB.db,'prayers',id),{status:'prayed'}))}
 function addNews(){var t=$('#nw_t').value.trim(),b=$('#nw_b').value.trim();if(!t||!b){alert2('Add a title and message.');return}put(FB.setDoc(FB.doc(FB.db,'news',newId('news')),{date:new Date().toISOString().slice(0,10),title:t,body:b,createdAt:Date.now()}),'Announcement published.')}
 function delNews(id){put(FB.deleteDoc(FB.doc(FB.db,'news',id)))}
-function setRole(id,r){FB.updateDoc(FB.doc(FB.db,'users',id),{role:r}).catch(showErr)}
+function setRole(id,r){if(id===S.me&&r!=='bishop'&&!confirm('You are about to remove your own Bishop access. You will no longer be able to manage people. Continue?')){render();return}FB.updateDoc(FB.doc(FB.db,'users',id),{role:r}).catch(showErr)}
 function setConf(id,v){FB.updateDoc(FB.doc(FB.db,'users',id),{conf:v}).catch(showErr)}
 function setBook(id,v){FB.updateDoc(FB.doc(FB.db,'users',id),{book:v}).catch(showErr)}
 function setDept(id,d){FB.updateDoc(FB.doc(FB.db,'users',id),{dept:d}).catch(showErr)}
