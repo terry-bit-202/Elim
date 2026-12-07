@@ -34,6 +34,8 @@ service cloud.firestore {
     function canComment() { return hasProfile() && role() in ['bishop', 'senior', 'reviewer', 'commenter']; }
     function canRead()    { return hasProfile() && role() in ['bishop', 'senior', 'reviewer', 'commenter', 'pastor']; }
     function isLeader()   { return hasProfile() && role() == 'leader'; }
+    function myBoard()    { return me().get('board', ''); }
+    function onBoard()    { return hasProfile() && myBoard() in ['exec', 'rep']; }
     function canConf()    { return hasProfile() && (role() in ['bishop', 'senior'] || me().get('conf', false) == true); }
 
     function newData() { return request.resource.data; }
@@ -56,8 +58,10 @@ service cloud.firestore {
         && newData().conf == false
         && newData().book == false;
       // Only the Bishop can change roles, departments and permissions.
+      // The Bishop also puts people on a board: '' (none), 'exec' or 'rep'.
       allow update: if isBishop()
-        && newData().role in ['member', 'leader', 'pastor', 'commenter', 'reviewer', 'senior', 'bishop'];
+        && newData().role in ['member', 'leader', 'pastor', 'commenter', 'reviewer', 'senior', 'bishop']
+        && newData().get('board', '') in ['', 'exec', 'rep'];
       allow delete: if isBishop();
     }
 
@@ -192,6 +196,22 @@ service cloud.firestore {
         && newData().uid == uid()
         && newData().at is number;
       allow delete: if signedIn() && oldData().uid == uid();
+    }
+
+    // ---------- board messages (Executive Board and Representation Board) ----------
+    // from = the sender's board, to = the board it is for.
+    // from == to is a message inside one board; otherwise it is between the boards.
+    // Only members of the 'from' or 'to' board can read a message.
+    match /boardMsgs/{id} {
+      allow read: if onBoard() && (oldData().from == myBoard() || oldData().to == myBoard());
+      allow create: if onBoard() && createdByMe()
+        && newData().keys().hasOnly(['by', 'from', 'to', 'text', 'createdAt'])
+        && newData().from == myBoard()
+        && newData().to in ['exec', 'rep']
+        && shortText(newData().text, 2000) && newData().text.size() > 0
+        && newData().createdAt is number;
+      // The writer can delete their own message; the Bishop can delete any.
+      allow delete: if (signedIn() && isMine()) || isBishop();
     }
 
     // Anything not listed above is closed.
