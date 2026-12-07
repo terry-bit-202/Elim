@@ -198,7 +198,7 @@ service cloud.firestore {
       allow delete: if signedIn() && oldData().uid == uid();
     }
 
-    // ---------- board messages (Executive Board and Representation Board) ----------
+    // ---------- board messages (Executive Board and Representative Board) ----------
     // from = the sender's board, to = the board it is for.
     // from == to is a message inside one board; otherwise it is between the boards.
     // Only members of the 'from' or 'to' board can read a message.
