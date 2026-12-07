@@ -1,7 +1,7 @@
-# Sends phone alerts for new announcements in the Elim app.
+# Sends phone alerts for new announcements and board messages in the Elim app.
 # Free: runs on GitHub every 15 minutes. Does nothing until the
 # FIREBASE_SERVICE_ACCOUNT secret is added (see SETUP.md, part 5).
-name: Send announcement alerts
+name: Send phone alerts
 
 on:
   schedule:
