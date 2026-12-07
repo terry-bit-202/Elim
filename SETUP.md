@@ -175,6 +175,22 @@ page reminds the Bishop when the last backup on that device is more than
 
 ---
 
+## 7. Executive Board and Representative Board
+
+**First, publish the updated security rules** (same steps as part 1). Until you
+do, board messages cannot be sent or read.
+
+1. Open the **People** page. Each person now has a **Board** box. Choose
+   **Executive Board** or **Representative Board** for anyone who should be on it.
+2. Those people get a **Boards** button at the bottom of the app with two
+   conversations:
+   - **Our board**: only members of their own board can read it.
+   - **With the other board**: members of both boards can read it.
+3. People who are not on a board cannot read any board messages, not even the
+   Bishop account, unless it is also put on a board.
+4. Anyone can delete their own messages. A Bishop on a board can delete any
+   message they can see.
+
 ## Files in this repository
 
 | File | What it is |
