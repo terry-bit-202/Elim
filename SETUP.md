@@ -92,15 +92,18 @@ Only needed if you ever create a new Firebase project.
 
 ---
 
-## 5. Announcement alerts on members' phones
+## 5. Alerts on members' phones (announcements and board messages)
 
 When the Bishop publishes an announcement, members now see a **New** label and
 a red number on **Home**. Members who tap **Turn on alerts** on the Home page
 also get a phone alert while the app is open. That part works already, with no
 setup.
 
+Members of the Executive Board or Representative Board who tap **Turn on
+alerts** also get an alert when a new board message arrives (see part 7).
+
 To also alert phones when the app is **closed**, GitHub checks for new
-announcements every 15 minutes and sends the alerts. It is free. You set it up
+announcements and board messages every 15 minutes and sends the alerts. It is free. You set it up
 once (about 15 minutes):
 
 **A. Get the alert key from Firebase**
@@ -138,20 +141,20 @@ let each phone sign up for alerts.
    close the app. (On iPhone, first add the app to the Home Screen and open it
    from there. Alerts on iPhone need iOS 16.4 or newer.)
 3. As the Bishop, publish a test announcement.
-4. On GitHub → **Actions** → **Send announcement alerts** → **Run workflow**
+4. On GitHub → **Actions** → **Send phone alerts** → **Run workflow**
    to send it straight away, or wait up to 15 minutes. The phone should show
    the alert. Remove the test announcement afterwards.
 
 Good to know:
 
 - If nobody changes anything in this repository for 60 days, GitHub pauses the
-  15-minute check and emails you. Open **Actions** → **Send announcement
+  15-minute check and emails you. Open **Actions** → **Send phone
   alerts** → **Enable workflow** to turn it back on.
 - If the app moves to a new web address, add a GitHub variable named `APP_URL`
   (Settings → Secrets and variables → Actions → **Variables**) with the new
   address, so tapping an alert opens the right page.
 - If alerts stop working, open **Actions** and click the newest run of
-  **Send announcement alerts**. The log only shows counts, never names or
+  **Send phone alerts**. The log only shows counts, never names or
   messages.
 
 ---
@@ -191,6 +194,22 @@ do, board messages cannot be sent or read.
 4. Anyone can delete their own messages. A Bishop on a board can delete any
    message they can see.
 
+**Alerts for new board messages**
+
+- Board members who tapped **Turn on alerts** on the Home page get a phone
+  alert when someone else writes in one of their board conversations. Tapping
+  the alert opens the right conversation.
+- Only people on the board(s) that can read the message are alerted. The
+  writer is not alerted about their own message.
+- While the app is open, the alert comes straight away. When the app is
+  closed, the alert comes from the GitHub job in part 5, so it can take
+  15 minutes (sometimes a little longer when GitHub is busy). Part 5 must be
+  set up for this.
+- If several messages arrive close together, the phone shows one alert per
+  conversation with the newest message.
+- The alert shows who wrote and the start of the message, so it can be seen on
+  a locked phone screen.
+
 ## Files in this repository
 
 | File | What it is |
@@ -198,4 +217,4 @@ do, board messages cannot be sent or read.
 | `index.html` | The whole app |
 | `firestore.rules` | Database security rules (see step 1) |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png`, `apple-touch-icon.png` | Let people install the app on their phone and show alerts |
-| `.github/workflows/announce.yml`, `tools/` | The free GitHub job that sends announcement alerts (see part 5) |
+| `.github/workflows/announce.yml`, `tools/` | The free GitHub job that sends announcement and board message alerts (see part 5) |

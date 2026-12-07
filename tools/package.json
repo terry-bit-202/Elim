@@ -1,7 +1,7 @@
 {
   "name": "elim-tools",
   "private": true,
-  "description": "Small jobs that run on GitHub for the Elim app (announcement alerts).",
+  "description": "Small jobs that run on GitHub for the Elim app (announcement and board message alerts).",
   "type": "module",
   "dependencies": {
     "firebase-admin": "^14.5.1"

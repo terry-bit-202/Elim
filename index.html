@@ -137,6 +137,9 @@ function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){retur
 function uid(){return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function me(){return S.users.find(function(u){return u.id===S.me})||S.myDoc}
 function go(v){S.view=v;save();render()}
+// Tapping a board message alert opens the Boards page.
+var WANT_VIEW=/^#boards(-in|-out)?$/.test(location.hash)?location.hash.slice(1):'';
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.go){WANT_VIEW=e.data.go;render()}});
 function nameOf(id){var u=S.users.find(function(u){return u.id===id});return u?u.name:'Unknown'}
 function monthLabel(m){try{return new Date(m+'-01T00:00:00').toLocaleDateString(undefined,{month:'long',year:'numeric'})}catch(e){return m}}
 function empty(t){return '<div class="empty">'+t+'</div>'}
@@ -183,7 +186,7 @@ function sortC(a){return a.sort(function(x,y){return (x.createdAt||0)-(y.created
 function watch(q,key,src){UNSUBS.push(FB.onSnapshot(q,function(snap){
   SRC[key+':'+src]=snap.docs.map(function(d){var o=d.data();o.id=d.id;return o});
   var seen={},out=[];Object.keys(SRC).forEach(function(k){if(k.indexOf(key+':')===0)SRC[k].forEach(function(o){if(!seen[o.id]){seen[o.id]=1;out.push(o)}})});
-  S[key]=sortC(out);if(key==='news')notifyNews();refresh()},showErr))}
+  S[key]=sortC(out);if(key==='news')notifyNews();if(key==='bmsgs')notifyBoard();refresh()},showErr))}
 function subscribeAll(u){
   var C=FB.collection,Q=FB.query,W=FB.where,db=FB.db;
   watch(C(db,'users'),'users','all');
@@ -209,7 +212,7 @@ function subscribeAll(u){
   if(BOARDS[u.board]){watch(Q(C(db,'boardMsgs'),W('from','==',u.board)),'bmsgs','from');watch(Q(C(db,'boardMsgs'),W('to','==',u.board)),'bmsgs','to')}
 }
 function startSession(user){
-  S.me=user.uid;S.myDoc=null;S._key='';if(!newsSeen())lsSet('elim_news_seen',String(Date.now()));NEWS_BASE=newsSeen();ALERT_INIT=false;setTimeout(registerPush,3000);
+  S.me=user.uid;S.myDoc=null;S._key='';if(!newsSeen())lsSet('elim_news_seen',String(Date.now()));NEWS_BASE=newsSeen();ALERT_INIT=false;BOARD_BASE=Date.now();BOARD_ALERTED={};setTimeout(registerPush,3000);
   SELF=FB.onSnapshot(FB.doc(FB.db,'users',user.uid),function(snap){
     if(!snap.exists()){
       FB.setDoc(FB.doc(FB.db,'users',user.uid),{name:PENDING_NAME||(user.email||'Member').split('@')[0],role:'member',dept:'',conf:false,book:false}).catch(showErr);return}
@@ -246,6 +249,7 @@ function render(){
   if(S.me&&!S.myDoc){$('#app').innerHTML='<div class="login"><p class="empty">Loading...</p></div>';return}
   var u=S.me?me():null;if(!u){renderLogin();return}
   var nav=navFor(u.role);
+  if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];if(WANT_VIEW.split('-')[1])boardTab=WANT_VIEW.split('-')[1];WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   if(!nav.some(function(n){return n[0]===S.view}))S.view='home';
   $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v7</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
@@ -1015,13 +1019,27 @@ function notifyNews(){
   navigator.serviceWorker.ready.then(function(reg){fresh.forEach(function(n){
     reg.showNotification('📢 '+String(n.title||'New announcement'),{body:String(n.body||'').slice(0,240),icon:'icon-192.png',badge:'icon-192.png',tag:'news-'+n.id,data:{url:'./'}})})}).catch(function(){});
 }
+// Board messages: a phone alert while the app is open or in the background,
+// for messages that arrive after the app was opened (older ones show as a badge).
+var BOARD_BASE=0,BOARD_ALERTED={};
+function notifyBoard(){
+  var u=me();if(!u||!BOARDS[u.board]||!alertsSupported()||Notification.permission!=='granted')return;
+  var fresh=S.bmsgs.filter(function(m){return m.by!==S.me&&(m.createdAt||0)>BOARD_BASE&&!BOARD_ALERTED[m.id]});
+  if(!fresh.length)return;
+  fresh.forEach(function(m){BOARD_ALERTED[m.id]=1});
+  var visible=document.visibilityState==='visible'&&S.view==='boards';
+  if(visible)return;
+  navigator.serviceWorker.ready.then(function(reg){fresh.forEach(function(m){
+    var both=m.from!==m.to;
+    reg.showNotification(both?'🏛 Executive & Representative Boards':'🏛 '+BOARDS[m.from],{body:(nameOf(m.by)+': '+String(m.text||'')).slice(0,240),icon:'icon-192.png',badge:'icon-192.png',tag:'board-'+(both?'both':'in-'+m.from),renotify:true,data:{url:'./#boards-'+(both?'out':'in'),go:'boards-'+(both?'out':'in')}})})}).catch(function(){});
+}
 function alertsCard(){
   if(+lsGet('elim_alert_later')>Date.now())return '';
   var later='<button class="btn sm ghost" onclick="alertsLater()">Not now</button>';
   if(alertsSupported()&&Notification.permission==='default')
-    return '<div class="card" style="border-left:4px solid var(--gold)"><b>🔔 Get an alert on this phone when there is a new announcement?</b><br><button class="btn sm gold" onclick="enableAlerts()">Turn on alerts</button> '+later+'</div>';
+    return '<div class="card" style="border-left:4px solid var(--gold)"><b>🔔 Get an alert on this phone when there is a new announcement'+(BOARDS[(me()||{}).board]?' or board message':'')+'?</b><br><button class="btn sm gold" onclick="enableAlerts()">Turn on alerts</button> '+later+'</div>';
   if(!alertsSupported()&&isIOS()&&!isInstalled())
-    return '<div class="card" style="border-left:4px solid var(--gold)"><b>🔔 Want alerts for new announcements?</b><p class="meta">On iPhone, first add this app to your Home Screen: tap the Share button, then <b>Add to Home Screen</b>. Open the app from there and you will see a button to turn alerts on.</p>'+later+'</div>';
+    return '<div class="card" style="border-left:4px solid var(--gold)"><b>🔔 Want alerts for new announcements'+(BOARDS[(me()||{}).board]?' and board messages':'')+'?</b><p class="meta">On iPhone, first add this app to your Home Screen: tap the Share button, then <b>Add to Home Screen</b>. Open the app from there and you will see a button to turn alerts on.</p>'+later+'</div>';
   return '';
 }
 function alertsLater(){lsSet('elim_alert_later',String(Date.now()+30*864e5));render()}
