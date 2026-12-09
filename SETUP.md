@@ -210,6 +210,87 @@ do, board messages cannot be sent or read.
 - The alert shows who wrote and the start of the message, so it can be seen on
   a locked phone screen.
 
+## 8. Extra protection against hackers (December 2026 security check-up)
+
+No app can be made 100% unhackable, but these steps close the known gaps.
+Step A is required. The others are strongly recommended.
+
+**A. Publish the new database rules (required, 2 minutes)**
+
+1. Open `firestore.rules` in this repository and copy all of it.
+2. Go to the Firebase console → **Firestore Database** → **Rules**.
+3. Select everything there, paste, and press **Publish**.
+
+What the new rules add:
+- Record names must be plain letters and numbers, so nobody can sneak code
+  into a record's name.
+- A department leader can only send plans, reports and Sunday teams for
+  their own department.
+- Reviewers can only *add* comments in their own name. Nobody can change or
+  erase someone else's comment.
+- Leaders can add Sunday-team duties but can no longer wipe out the list.
+- Dates, times and text fields must be the right kind and size, so bad data
+  cannot break the app for other people.
+
+**B. Turn on App Check (recommended, about 15 minutes)**
+
+App Check makes Firebase accept requests only from *your* app, not from
+scripts or copies of it that someone else runs.
+
+1. Go to <https://www.google.com/recaptcha/admin/create>. Sign in with the
+   same Google account you use for Firebase.
+2. Label: `Elim app`. Type: **Score based (v3)**. Domain:
+   `terry-bit-202.github.io` (and your own domain later, if you buy one).
+   Press **Submit**.
+3. You get two keys: a **site key** and a **secret key**. Keep the page open.
+4. In the Firebase console → **App Check** → **Apps** → click your web app →
+   **reCAPTCHA** → paste the **secret key** → **Save**.
+5. Put the **site key** in `index.html`, near the top, between the quotes of
+   `var APPCHECK_KEY="";` (or send it to Claude to do for you).
+6. Wait 2 or 3 days. In **App Check** → **APIs** → **Cloud Firestore**, check
+   that almost all requests show as *verified*.
+7. Then press **Enforce** for Cloud Firestore. From then on, requests that do
+   not come from your app are refused. (Do not press Enforce before the app
+   update in step 5 is live, or everyone will be locked out until you undo it.)
+
+**C. Sign-in settings (recommended, 5 minutes)**
+
+1. Firebase console → **Authentication** → **Settings** → **User actions**:
+   make sure **Email enumeration protection** is turned on. This stops people
+   finding out which email addresses have accounts.
+2. **Authentication** → **Settings** → **Authorized domains**: keep only
+   `terry-bit-202.github.io`, `elim-app-224f8.firebaseapp.com`,
+   `elim-app-224f8.web.app` and `localhost`. Delete anything else.
+3. The app now asks new members for passwords of at least 8 characters.
+   Existing passwords keep working.
+
+**D. Protect the accounts that control everything (most important habit)**
+
+- Anyone who gets into **your GitHub account** can change the app itself, and
+  anyone who gets into **your Google account** can change the database. Turn on
+  two-step verification for both:
+  - GitHub: Settings → **Password and authentication** → **Enable two-factor
+    authentication**.
+  - Google: <https://myaccount.google.com/security> → **2-Step Verification**.
+- The Bishop and Full-access accounts should use long passwords that are not
+  used on any other website.
+- Give the Bishop and Full-access roles to as few people as possible. When
+  someone leaves a role, change it back to Member on the People page.
+- Never share the `FIREBASE_SERVICE_ACCOUNT` file. If you think it leaked,
+  delete that key in Google Cloud (IAM → Service accounts → Keys) and make a
+  new one.
+- Keep downloading backups (part 6), so a mistake or an attack can be undone.
+
+**What is already safe**
+
+- The Firebase settings at the top of `index.html` (`apiKey` and so on) are
+  meant to be public. They are not passwords.
+- The app does not use Firebase Storage, so there are no Storage rules to set.
+- Everything people type (messages, reports, prayers, names) is shown as plain
+  text, so it cannot run as code in someone else's phone.
+
+---
+
 ## Files in this repository
 
 | File | What it is |

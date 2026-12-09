@@ -44,6 +44,25 @@ service cloud.firestore {
     function isMine() { return oldData().by == uid(); }
     function createdByMe() { return newData().by == uid(); }
     function shortText(v, max) { return v is string && v.size() <= max; }
+    // Record names made by the app are plain letters, numbers, - and _.
+    // Odd names (with quotes or symbols) could be used to break the app's pages.
+    function safeId(id) { return id.matches('^[A-Za-z0-9_-]{1,64}$'); }
+    // A leader with a department may only send things for that department.
+    function deptOk() {
+      return newData().dept is string
+        && (me().get('dept', '') == '' || newData().dept == me().dept);
+    }
+    // Comments can only be added, one at a time, in the reviewer's own name.
+    // Nobody can change or remove someone else's comment.
+    function commentAdded() {
+      let o = oldData().get('comments', []);
+      let n = newData().comments;
+      return n is list && n.size() == o.size() + 1
+        && n[0:o.size()] == o
+        && n[o.size()].by == uid()
+        && shortText(n[o.size()].text, 5000);
+    }
+    function commentsSame() { return newData().get('comments', []) == oldData().get('comments', []); }
 
     // ---------- people ----------
     match /users/{userId} {
@@ -52,7 +71,7 @@ service cloud.firestore {
       // A new account may only create its own profile, as a plain member.
       allow create: if signedIn() && userId == uid()
         && newData().keys().hasOnly(['name', 'role', 'dept', 'conf', 'book'])
-        && shortText(newData().name, 100)
+        && shortText(newData().name, 100) && newData().name.size() > 0
         && newData().role == 'member'
         && newData().dept == ''
         && newData().conf == false
@@ -60,6 +79,8 @@ service cloud.firestore {
       // Only the Bishop can change roles, departments and permissions.
       // The Bishop also puts people on a board: '' (none), 'exec' or 'rep'.
       allow update: if isBishop()
+        && shortText(newData().name, 100)
+        && newData().dept is string
         && newData().role in ['member', 'leader', 'pastor', 'commenter', 'reviewer', 'senior', 'bishop']
         && newData().get('board', '') in ['', 'exec', 'rep'];
       allow delete: if isBishop();
@@ -67,32 +88,38 @@ service cloud.firestore {
 
     // ---------- action plans, reports, Sunday teams ----------
     function workRead()   { return canRead() || (signedIn() && isMine()); }
-    function workCreate() {
-      return isLeader() && createdByMe()
+    function workCreate(id) {
+      return isLeader() && createdByMe() && safeId(id)
         && newData().status == 'submitted'
-        && newData().comments.size() == 0;
+        && newData().comments is list && newData().comments.size() == 0
+        && newData().createdAt is number
+        && deptOk();
     }
     function workUpdate() {
-      return (canComment() && onlyChanges(['comments']))
+      return (canComment() && onlyChanges(['comments']) && commentAdded())
         || (canApprove() && onlyChanges(['comments', 'status', 'decidedBy'])
             && newData().status in ['approved', 'returned']
-            && newData().decidedBy == uid());
+            && newData().decidedBy == uid()
+            && (commentsSame() || commentAdded()));
     }
     match /plans/{id} {
       allow read: if workRead();
-      allow create: if workCreate();
+      allow create: if workCreate(id) && newData().acts is list;
       allow update: if workUpdate();
       allow delete: if isBishop();
     }
     match /reports/{id} {
       allow read: if workRead();
-      allow create: if workCreate();
+      allow create: if workCreate(id);
       allow update: if workUpdate();
       allow delete: if isBishop();
     }
     match /rosters/{id} {
       allow read: if workRead();
-      allow create: if workCreate();
+      allow create: if workCreate(id) && newData().people is list
+        && (newData().get('file', null) == null
+            || (newData().file is map && newData().file.data is string
+                && newData().file.data.matches('^data:.*')));
       allow update: if workUpdate();
       allow delete: if isBishop();
     }
@@ -101,7 +128,9 @@ service cloud.firestore {
     match /days/{day} {
       allow read: if signedIn();
       // Creating only, never overwriting: a day already booked cannot be taken.
-      allow create: if isLeader() && createdByMe() && newData().date == day;
+      allow create: if isLeader() && createdByMe() && newData().date == day
+        && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && shortText(newData().get('act', ''), 300) && deptOk();
       allow delete: if signedIn() && (isMine() || isFinal());
     }
 
@@ -118,12 +147,16 @@ service cloud.firestore {
     match /appts/{id} {
       // Only the person who asked, the person asked, and Bishop / full access.
       allow read: if signedIn() && (isMine() || oldData().to == uid() || isFinal());
-      allow create: if hasProfile() && createdByMe()
+      allow create: if hasProfile() && createdByMe() && safeId(id)
         && newData().to is string && newData().to != ''
-        && newData().status == 'pending' && newData().reply == '';
+        && newData().status == 'pending' && newData().reply == ''
+        && shortText(newData().get('reason', ''), 500)
+        && shortText(newData().get('note', ''), 5000)
+        && newData().createdAt is number;
       allow update: if signedIn() && (oldData().to == uid() || isFinal())
         && onlyChanges(['status', 'reply'])
-        && newData().status in ['confirmed', 'declined'];
+        && newData().status in ['confirmed', 'declined']
+        && shortText(newData().reply, 2000);
       allow delete: if isFinal();
     }
 
@@ -132,10 +165,11 @@ service cloud.firestore {
       // Private prayers: only the person who sent it and those allowed to see
       // confidential items. Public prayers: also reviewers.
       allow read: if signedIn() && (isMine() || canConf() || (canComment() && oldData().priv == false));
-      allow create: if hasProfile() && createdByMe()
+      allow create: if hasProfile() && createdByMe() && safeId(id)
         && shortText(newData().text, 5000)
         && newData().priv is bool
-        && newData().status == 'new';
+        && newData().status == 'new'
+        && newData().createdAt is number;
       allow update: if canConf() && onlyChanges(['status']) && newData().status == 'prayed';
       allow delete: if isBishop();
     }
@@ -146,7 +180,10 @@ service cloud.firestore {
         || (isLeader() && oldData().dept == me().dept));
       allow create: if hasProfile() && createdByMe()
         && id.matches('^' + uid() + '_[0-9]+$')
-        && newData().status == 'new';
+        && newData().status == 'new'
+        && shortText(newData().name, 100)
+        && shortText(newData().dept, 100)
+        && newData().createdAt is number;
       allow update: if (isBishop() || (isLeader() && oldData().dept == me().dept))
         && onlyChanges(['status']) && newData().status == 'welcomed';
       allow delete: if isBishop();
@@ -155,20 +192,25 @@ service cloud.firestore {
     // ---------- announcements ----------
     match /news/{id} {
       allow read: if signedIn();
-      allow create, update, delete: if isBishop();
+      allow create: if isBishop() && safeId(id);
+      allow update, delete: if isBishop();
     }
 
     // ---------- weekly message / sermons ----------
     match /media/{id} {
       allow read: if signedIn();
-      allow create: if isFinal() && newData().url is string && newData().url.matches('^https?://.*');
+      allow create: if isFinal() && safeId(id)
+        && newData().url is string && newData().url.matches('^https?://.*');
       allow delete: if isFinal();
     }
 
     // ---------- monthly packs sent to the Bishop ----------
     match /compiled/{id} {
       allow read: if canRead();
-      allow create: if canApprove() && createdByMe() && newData().status == 'sent';
+      allow create: if canApprove() && createdByMe() && safeId(id)
+        && newData().status == 'sent'
+        && newData().items is list
+        && newData().createdAt is number;
       allow update: if isFinal()
         && onlyChanges(['status', 'decidedBy', 'decidedAt', 'note'])
         && newData().status in ['approved', 'returned']
@@ -184,7 +226,12 @@ service cloud.firestore {
     match /meta/roles {
       // List of Sunday-team duties (Usher, Greeter...). Leaders may add new ones.
       allow read: if signedIn();
-      allow create, update: if (isLeader() || isFinal()) && newData().keys().hasOnly(['list']);
+      // Leaders can only add to the list; they cannot wipe out other duties.
+      allow create: if (isLeader() || isFinal()) && newData().keys().hasOnly(['list'])
+        && newData().list is list && newData().list.size() <= 300;
+      allow update: if (isLeader() || isFinal()) && newData().keys().hasOnly(['list'])
+        && newData().list is list && newData().list.size() <= 300
+        && (isFinal() || newData().list.hasAll(oldData().list));
     }
 
     // ---------- phones that want announcement alerts ----------
@@ -204,7 +251,7 @@ service cloud.firestore {
     // Only members of the 'from' or 'to' board can read a message.
     match /boardMsgs/{id} {
       allow read: if onBoard() && (oldData().from == myBoard() || oldData().to == myBoard());
-      allow create: if onBoard() && createdByMe()
+      allow create: if onBoard() && createdByMe() && safeId(id)
         && newData().keys().hasOnly(['by', 'from', 'to', 'text', 'createdAt'])
         && newData().from == myBoard()
         && newData().to in ['exec', 'rep']
