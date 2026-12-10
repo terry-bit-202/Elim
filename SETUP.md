@@ -300,6 +300,9 @@ scripts or copies of it that someone else runs.
 - In the action plan, each activity now has its own **cost** next to it. The
   app adds the costs together and shows the total, so there is no separate
   "Budget" box any more.
+- Each activity also has its own **goal**, and the leader chooses **who pays**
+  for it: *Paid by the people (contributions)* or *Church support*. The plan
+  shows how much comes from each. (This part needed no rules change.)
 - A leader can make one plan for **1, 2 or 3 months** ("Starting month" and
   "Plan covers"). Every activity's date must be inside that period. The limit
   of 3 activities per month and one department per day stays the same.

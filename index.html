@@ -75,7 +75,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
 input:disabled{background:#f3efe4;color:#555}
 .rowx{display:grid;grid-template-columns:1fr 1fr 36px;gap:8px;margin-top:8px}
 .rowp{display:grid;grid-template-columns:1fr 1fr 36px;gap:8px;margin-top:10px;padding:10px;background:#faf8f2;border:1px solid var(--line);border-radius:10px}
-.rowp .a{grid-column:1/2}.rowp .c{grid-column:2}.rowp .xbtn{grid-column:3;grid-row:1}.rowp .w{grid-column:2/4}
+.rowp .a{grid-column:1/2}.rowp .c{grid-column:2}.rowp .xbtn{grid-column:3;grid-row:1}.rowp .w{grid-column:2/4}.rowp .g,.rowp .f{grid-column:1/4}
 .ptot{margin-top:10px;padding:10px 12px;background:#fff8e6;border:1px solid #ecd9a6;border-radius:10px;font-weight:600}
 table.acts{width:100%;border-collapse:collapse;margin:6px 0;font-size:14px}table.acts th,table.acts td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}table.acts td.n,table.acts th.n{text-align:right;white-space:nowrap}table.acts tr.t td{font-weight:700;border-bottom:0}
 .att img{max-width:220px;max-height:220px;border-radius:8px;border:1px solid var(--line);display:block;margin-top:6px;cursor:pointer}.att .btn{margin-top:6px}
@@ -379,7 +379,12 @@ function plRange(){return [PLP.m+'-01',lastDay(addMon(PLP.m,PLP.n-1))]}
 function planEnd(p){return p.upto||p.month}
 function planPeriod(p){return planEnd(p)!==p.month?monthLabel(p.month)+' to '+monthLabel(planEnd(p)):monthLabel(p.month)}
 function money(v){var x=parseFloat(String(v==null?'':v).replace(/\s/g,'').replace(',','.'));return isNaN(x)?NaN:Math.round(x*100)/100}
-function plTotal(){var t=0;ROWS.pl.forEach(function(r){var c=money(r.c);if(!isNaN(c))t+=c});var e=$('#pl_tot');if(e)e.textContent='Total cost of all activities: '+eur(t);return t}
+// Who pays for an activity: contributions from the people, or church support.
+var FUNDS={people:'Paid by the people (contributions)',church:'Church support'};
+function fundSplit(items){var o={people:0,church:0,none:0};items.forEach(function(r){var c=parseFloat(String(r.c).replace(',','.'))||0;o[FUNDS[r.f]?r.f:'none']+=c});return o}
+function plTotal(){var t=0;ROWS.pl.forEach(function(r){var c=money(r.c);if(!isNaN(c))t+=c});var e=$('#pl_tot');
+  if(e){var sp=fundSplit(ROWS.pl);e.innerHTML='Total cost of all activities: '+esc(eur(t))+'<div class="meta" style="font-weight:400">Paid by the people: '+esc(eur(sp.people))+' · Church support: '+esc(eur(sp.church))+(sp.none?' · Not chosen yet: '+esc(eur(sp.none)):'')+'</div>'}
+  return t}
 function plPeriodChange(){
   var m=$('#pl_m').value,n=+$('#pl_n').value||1,cm=new Date().toISOString().slice(0,7);
   if(!/^\d{4}-\d{2}$/.test(m)||m<cm){m=cm;$('#pl_m').value=m;alert2('The plan cannot start in a past month.')}
@@ -425,7 +430,7 @@ function releaseDay(id){
   put(b.commit(),'Date released.');
 }
 function addPlan(){
-  if(!chk('pl_d','Please choose your department.')||!chk('pl_g','Please write your goals.'))return;
+  if(!chk('pl_d','Please choose your department.'))return;
   var rows=ROWS.pl.filter(function(r){return r.a.trim()});
   if(!rows.length){alert2('Add at least one activity.');return}
   var rg=plRange(),cm=new Date().toISOString().slice(0,7);
@@ -434,23 +439,25 @@ function addPlan(){
   for(var i=0;i<rows.length;i++){
     var r=rows[i],cost=money(r.c);
     if(String(r.c).trim()===''||isNaN(cost)||cost<0){alert2('Enter the cost for "'+r.a.trim()+'" (write 0 if it costs nothing).');return}
+    if(!String(r.g||'').trim()){alert2('Write the goal of "'+r.a.trim()+'".');return}
+    if(cost>0&&!FUNDS[r.f]){alert2('Choose who pays for "'+r.a.trim()+'": the people or church support.');return}
     if(!r.d){alert2('Choose a date for "'+r.a.trim()+'".');return}
     if(r.d<rg[0]||r.d>rg[1]){alert2('"'+r.a.trim()+'" is on '+r.d+', outside the period of this plan ('+rg[0]+' to '+rg[1]+').');return}
-    total+=cost;items.push({a:r.a.trim().slice(0,300),d:r.d,w:r.w.trim().slice(0,100),c:cost});
+    total+=cost;items.push({a:r.a.trim().slice(0,300),d:r.d,w:r.w.trim().slice(0,100),c:cost,g:String(r.g).trim().slice(0,500),f:cost>0?r.f:''});
     var t=dayTaken(r.d);if(t){alert2(r.d+' is already booked by '+(t.by===S.me?'you':'the '+t.dept+' department')+'. Please choose another day.');return}
     if(seen[r.d]){alert2('You picked '+r.d+' twice. Each activity needs its own day.');return}seen[r.d]=1;
     var m=monthOf(r.d);cnt[m]=(cnt[m]||0)+1;
     if(cnt[m]>freeSlots(m).length){alert2(monthLabel(m)+' only has '+freeSlots(m).length+' free place(s) left (maximum '+MAXACT+' activities per month).');return}
   }
   items.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0});
-  var acts=items.map(function(r){return r.a+' ('+r.d+')'+(r.w?' - '+r.w:'')+' - '+eur(r.c)}).join('\n');
+  var acts=items.map(function(r){return r.a+' ('+r.d+')'+(r.w?' - '+r.w:'')+' - '+eur(r.c)+(r.f?' ('+FUNDS[r.f]+')':'')+' - Goal: '+r.g}).join('\n');
   var doc={by:S.me,month:PLP.m,upto:addMon(PLP.m,PLP.n-1),dept:$('#pl_d').value,goals:$('#pl_g').value.trim(),items:items,acts:acts,budget:String(Math.round(total*100)/100),exp:$('#pl_e').value,support:$('#pl_s').value,status:'submitted',comments:[],createdAt:Date.now()};
   var saved=ROWS.pl,b=FB.writeBatch(FB.db),used={};
   b.set(FB.doc(FB.db,'plans',newId('plans')),doc);
   rows.forEach(function(r){var m=monthOf(r.d),free=freeSlots(m).filter(function(x){return !used[x]}),sid=free[0];used[sid]=1;
     b.set(FB.doc(FB.db,'days',r.d),{date:r.d,month:m,dept:doc.dept,by:S.me,act:r.a.trim().slice(0,300),slot:sid,createdAt:Date.now()});
     b.set(FB.doc(FB.db,'slots',sid),{month:m,date:r.d,by:S.me,createdAt:Date.now()})});
-  ROWS.pl=[{a:'',d:'',w:'',c:''}];
+  ROWS.pl=[{a:'',d:'',w:'',c:'',g:'',f:''}];
   put(b.commit().catch(function(){ROWS.pl=saved;render();throw {friendly:true,message:'One of your dates was just booked by someone else. Please check the Booked dates list and choose another day.'}}),'Action plan submitted and dates booked. Thank you!');
 }
 function addReport(){
@@ -522,15 +529,15 @@ function sec(t){return '<div class="fsec">'+t+'</div>'}
 function ok2(t){var e=document.createElement('div');e.className='note';e.textContent=t;e.style.color='var(--ok)';e.style.background='#e9f7ef';e.style.borderColor='#bfe3cf';var m=$('#main');if(m)m.prepend(e);setTimeout(function(){e.remove()},3500)}
 function flash(t){window.__flash=t}
 var _render=render;render=function(){_render();if(window.__flash){var t=window.__flash;window.__flash=null;ok2(t)}};
-var ROWS={ro:[{name:'',role:''}],pl:[{a:'',d:'',w:'',c:''}]};
+var ROWS={ro:[{name:'',role:''}],pl:[{a:'',d:'',w:'',c:'',g:'',f:''}]};
 function rowsHtml(k){
   if(k==='ro')return ROWS.ro.map(function(r,i){return '<div class="rowx"><input placeholder="Full name" value="'+esc(r.name)+'" oninput="ROWS.ro['+i+'].name=this.value"><input list="rolelist" placeholder="Role - pick or type" value="'+esc(r.role)+'" oninput="ROWS.ro['+i+'].role=this.value"><button class="xbtn" onclick="delRow(\'ro\','+i+')" aria-label="Remove">&times;</button></div>'}).join('')+'<datalist id="rolelist">'+allRoles().map(function(x){return '<option value="'+esc(x)+'">'}).join('')+'</datalist>';
   var rg=plRange();
-  return ROWS.pl.map(function(r,i){return '<div class="rowp"><input class="a" placeholder="Activity" aria-label="Activity" value="'+esc(r.a)+'" oninput="ROWS.pl['+i+'].a=this.value"><input class="c" inputmode="decimal" placeholder="Cost (€)" aria-label="Cost in euro" value="'+esc(r.c)+'" oninput="ROWS.pl['+i+'].c=this.value;plTotal()"><button class="xbtn" onclick="delRow(\'pl\','+i+')" aria-label="Remove">&times;</button><input type="date" aria-label="Date" min="'+rg[0]+'" max="'+rg[1]+'" value="'+esc(r.d)+'" onchange="ROWS.pl['+i+'].d=this.value;dateCheck('+i+',this)"><input class="w" placeholder="Responsible person" value="'+esc(r.w)+'" oninput="ROWS.pl['+i+'].w=this.value"></div>'}).join('');
+  return ROWS.pl.map(function(r,i){return '<div class="rowp"><input class="a" placeholder="Activity" aria-label="Activity" value="'+esc(r.a)+'" oninput="ROWS.pl['+i+'].a=this.value"><input class="c" inputmode="decimal" placeholder="Cost (€)" aria-label="Cost in euro" value="'+esc(r.c)+'" oninput="ROWS.pl['+i+'].c=this.value;plTotal()"><button class="xbtn" onclick="delRow(\'pl\','+i+')" aria-label="Remove">&times;</button><input type="date" aria-label="Date" min="'+rg[0]+'" max="'+rg[1]+'" value="'+esc(r.d)+'" onchange="ROWS.pl['+i+'].d=this.value;dateCheck('+i+',this)"><input class="w" placeholder="Responsible person" value="'+esc(r.w)+'" oninput="ROWS.pl['+i+'].w=this.value"><input class="g" placeholder="Goal of this activity" aria-label="Goal of this activity" maxlength="500" value="'+esc(r.g)+'" oninput="ROWS.pl['+i+'].g=this.value"><select class="f" aria-label="Who pays for this activity" onchange="ROWS.pl['+i+'].f=this.value;plTotal()"><option value="">Who pays for this activity?</option>'+Object.keys(FUNDS).map(function(k){return '<option value="'+k+'"'+(r.f===k?' selected':'')+'>'+FUNDS[k]+'</option>'}).join('')+'</select></div>'}).join('');
 }
 function refreshRows(k){$('#'+k+'_rows').innerHTML=rowsHtml(k)}
-function addRow(k){ROWS[k].push(k==='ro'?{name:'',role:''}:{a:'',d:'',w:'',c:''});refreshRows(k)}
-function delRow(k,i){ROWS[k].splice(i,1);if(!ROWS[k].length)ROWS[k].push(k==='ro'?{name:'',role:''}:{a:'',d:'',w:'',c:''});refreshRows(k);if(k==='pl')plTotal()}
+function addRow(k){ROWS[k].push(k==='ro'?{name:'',role:''}:{a:'',d:'',w:'',c:'',g:'',f:''});refreshRows(k)}
+function delRow(k,i){ROWS[k].splice(i,1);if(!ROWS[k].length)ROWS[k].push(k==='ro'?{name:'',role:''}:{a:'',d:'',w:'',c:'',g:'',f:''});refreshRows(k);if(k==='pl')plTotal()}
 function nextSunday(){var d=new Date();d.setDate(d.getDate()+((7-d.getDay())%7));return d.toISOString().slice(0,10)}
 function chk(id,msg){var el=$('#'+id);if(!el.value.trim()){el.style.borderColor='var(--bad)';el.focus();alert2(msg);return false}el.style.borderColor='';return true}
 
@@ -545,8 +552,8 @@ VIEWS.plan=function(u){
   '<p class="meta">Period: <b id="pl_per">'+planPeriod({month:PLP.m,upto:addMon(PLP.m,PLP.n-1)})+'</b></p>'+
   '<label>Prepared by</label><input value="'+esc(u.name)+'" disabled>'+
   sec('2. Goals')+
-  '<label>Main goals for this period</label><textarea id="pl_g" placeholder="e.g. Grow youth attendance, train 5 new volunteers"></textarea>'+
-  sec('3. Planned activities')+'<p class="meta" style="margin:6px 0 0">Write each activity with its own cost. Every activity needs a date inside the period above. A date can be used by one department only, and each month allows '+MAXACT+' activities in total.</p>'+
+  '<label>Overall goals for this period (optional)</label><textarea id="pl_g" placeholder="e.g. Grow youth attendance, train 5 new volunteers"></textarea>'+
+  sec('3. Planned activities')+'<p class="meta" style="margin:6px 0 0">Write each activity with its own goal and cost, and choose who pays for it. Every activity needs a date inside the period above. A date can be used by one department only, and each month allows '+MAXACT+' activities in total.</p>'+
   '<div id="pl_rows">'+rowsHtml('pl')+'</div><button class="btn sm ghost" onclick="addRow(\'pl\')">+ Add activity</button>'+
   '<div class="ptot" id="pl_tot"></div>'+
   sec('4. Resources')+
@@ -617,8 +624,10 @@ function rosterCard(p,review){
 function line(l,v){return v?'<p style="margin:6px 0;white-space:pre-line"><b>'+l+':</b> '+esc(v)+'</p>':''}
 function actsTable(p){
   var t=0,h='<p style="margin:6px 0 0"><b>Activities and costs:</b></p><table class="acts"><tr><th>Activity</th><th>Date</th><th class="n">Cost</th></tr>';
-  p.items.forEach(function(r){var c=parseFloat(r.c)||0;t+=c;h+='<tr><td>'+esc(r.a)+(r.w?'<div class="meta">'+esc(r.w)+'</div>':'')+'</td><td>'+esc(r.d)+'</td><td class="n">'+esc(eur(c))+'</td></tr>'});
-  return h+'<tr class="t"><td colspan="2">Total</td><td class="n">'+esc(eur(t))+'</td></tr></table>';
+  p.items.forEach(function(r){var c=parseFloat(r.c)||0;t+=c;h+='<tr><td>'+esc(r.a)+(r.g?'<div class="meta">Goal: '+esc(r.g)+'</div>':'')+(r.w?'<div class="meta">Responsible: '+esc(r.w)+'</div>':'')+'</td><td>'+esc(r.d)+'</td><td class="n">'+esc(eur(c))+(FUNDS[r.f]?'<div class="meta">'+(r.f==='church'?'Church support':'Paid by the people')+'</div>':'')+'</td></tr>'});
+  h+='<tr class="t"><td colspan="2">Total</td><td class="n">'+esc(eur(t))+'</td></tr></table>';
+  var sp=fundSplit(p.items);if(sp.people||sp.church)h+='<p class="meta" style="margin:0 0 6px">Paid by the people: <b>'+esc(eur(sp.people))+'</b> · Church support: <b>'+esc(eur(sp.church))+'</b></p>';
+  return h;
 }
 function itemCard(p,kind,review){
   var body=kind==='plan'?line('Goals',p.goals)+(Array.isArray(p.items)?actsTable(p):line('Activities',p.acts)+line('Budget',eur(p.budget)))+line('Expected attendance',p.exp)+line('Support needed',p.support):
