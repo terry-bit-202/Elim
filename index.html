@@ -75,7 +75,11 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
 input:disabled{background:#f3efe4;color:#555}
 .rowx{display:grid;grid-template-columns:1fr 1fr 36px;gap:8px;margin-top:8px}
 .rowp{display:grid;grid-template-columns:1fr 1fr 36px;gap:8px;margin-top:10px;padding:10px;background:#faf8f2;border:1px solid var(--line);border-radius:10px}
-.rowp .a{grid-column:1/3}.rowp .xbtn{grid-column:3;grid-row:1}
+.rowp .a{grid-column:1/2}.rowp .c{grid-column:2}.rowp .xbtn{grid-column:3;grid-row:1}.rowp .w{grid-column:2/4}
+.ptot{margin-top:10px;padding:10px 12px;background:#fff8e6;border:1px solid #ecd9a6;border-radius:10px;font-weight:600}
+table.acts{width:100%;border-collapse:collapse;margin:6px 0;font-size:14px}table.acts th,table.acts td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}table.acts td.n,table.acts th.n{text-align:right;white-space:nowrap}table.acts tr.t td{font-weight:700;border-bottom:0}
+.att img{max-width:220px;max-height:220px;border-radius:8px;border:1px solid var(--line);display:block;margin-top:6px;cursor:pointer}.att .btn{margin-top:6px}
+.ovl{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px}.ovl img{max-width:100%;max-height:80vh;border-radius:8px}
 .xbtn{background:#f8e1de;color:var(--bad);border:0;border-radius:8px;font-size:20px;cursor:pointer;height:42px}
 .bal{margin-top:10px;background:#faf8f2;border:1px dashed var(--gold);border-radius:10px;padding:10px;text-align:right;font-family:system-ui}
 .dh{display:flex;gap:12px;align-items:center;border-bottom:3px solid var(--gold);padding-bottom:10px;margin-bottom:10px}.dh img{width:48px;height:50px;border-radius:8px;object-fit:cover}.dh b{font-size:17px;color:var(--navy)}.dsec{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}.tot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.tot div{background:#faf6ee;border-radius:8px;padding:8px;text-align:center}.tot b{display:block;font-size:20px;color:var(--navy)}
@@ -286,7 +290,7 @@ VIEWS.home=function(u){
   if(tiles.length)h+='<div class="grid">'+tiles.map(function(t){return '<div class="stat"><b>'+t[0]+'</b><span>'+t[1]+'</span></div>'}).join('')+'</div>';
   if(u.role==='leader'){
     var m=new Date().toISOString().slice(0,7);
-    var hp=S.plans.some(function(p){return p.by===u.id&&p.month===m}),hr=S.reports.some(function(p){return p.by===u.id&&p.month===m});
+    var hp=S.plans.some(function(p){return p.by===u.id&&p.month<=m&&planEnd(p)>=m}),hr=S.reports.some(function(p){return p.by===u.id&&p.month===m});
     h+='<div class="card"><h3>This month ('+monthLabel(m)+')</h3><p class="meta">Action plan: <b>'+(hp?'submitted':'not yet submitted')+'</b><br>Monthly report: <b>'+(hr?'submitted':'not yet submitted')+'</b></p>'+(hp?'':'<button class="btn sm gold" onclick="go(\'plan\')">Submit action plan</button>')+(hr?'':'<button class="btn sm" onclick="go(\'report\')">Write report</button>')+'</div>';
   }
   var lm=S.media[S.media.length-1];if(lm)h+='<div class="card" style="border-left:4px solid var(--gold)"><b>🎧 '+esc(tabName())+': '+esc(lm.title)+'</b><br><button class="btn sm gold" onclick="go(\'media\')">Watch / listen</button></div>';
@@ -366,12 +370,31 @@ function addPrayer(){
   var t=$('#pr_t').value.trim();if(!t){alert2('Please write your request.');return}
   put(FB.setDoc(FB.doc(FB.db,'prayers',newId('prayers')),{by:S.me,text:t,priv:$('#pr_p').checked,date:new Date().toISOString().slice(0,10),status:'new',createdAt:Date.now()}),'Prayer request sent. We are praying with you.');
 }
-var MAXACT=3;
+var MAXACT=3,MAXMONTHS=3;
+// An action plan can cover 1, 2 or 3 months, starting from the month chosen.
+function addMon(ym,n){var y=+ym.slice(0,4),m=+ym.slice(5,7)-1+n;y+=Math.floor(m/12);m=((m%12)+12)%12;return y+'-'+(m<9?'0':'')+(m+1)}
+function lastDay(ym){var d=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate();return ym+'-'+(d<10?'0':'')+d}
+var PLP={m:new Date().toISOString().slice(0,7),n:1};
+function plRange(){return [PLP.m+'-01',lastDay(addMon(PLP.m,PLP.n-1))]}
+function planEnd(p){return p.upto||p.month}
+function planPeriod(p){return planEnd(p)!==p.month?monthLabel(p.month)+' to '+monthLabel(planEnd(p)):monthLabel(p.month)}
+function money(v){var x=parseFloat(String(v==null?'':v).replace(/\s/g,'').replace(',','.'));return isNaN(x)?NaN:Math.round(x*100)/100}
+function plTotal(){var t=0;ROWS.pl.forEach(function(r){var c=money(r.c);if(!isNaN(c))t+=c});var e=$('#pl_tot');if(e)e.textContent='Total cost of all activities: '+eur(t);return t}
+function plPeriodChange(){
+  var m=$('#pl_m').value,n=+$('#pl_n').value||1,cm=new Date().toISOString().slice(0,7);
+  if(!/^\d{4}-\d{2}$/.test(m)||m<cm){m=cm;$('#pl_m').value=m;alert2('The plan cannot start in a past month.')}
+  PLP={m:m,n:Math.min(MAXMONTHS,Math.max(1,n))};
+  var rg=plRange(),out=[];
+  ROWS.pl.forEach(function(r){if(r.d&&(r.d<rg[0]||r.d>rg[1])){out.push(r.d);r.d=''}});
+  refreshRows('pl');$('#pl_per').textContent=planPeriod({month:PLP.m,upto:addMon(PLP.m,PLP.n-1)});
+  if(out.length)alert2('Some dates were outside the new period and were cleared: '+out.join(', '));
+}
 function monthOf(d){return String(d||'').slice(0,7)}
 function dayTaken(d){return S.days.find(function(x){return x.id===d})}
 function freeSlots(m){var used=S.slots.filter(function(x){return x.month===m}).map(function(x){return x.id}),out=[];[1,2,3].forEach(function(k){if(used.indexOf(m+'_'+k)<0)out.push(m+'_'+k)});return out}
 function dateIssue(d,skipIdx){
   if(!d)return '';
+  var rg=plRange();if(d<rg[0]||d>rg[1])return 'Please choose a date between '+rg[0]+' and '+rg[1]+' (the period this plan covers).';
   var t=dayTaken(d);
   if(t)return t.by===S.me?'You already booked '+d+'.':d+' is already taken by the '+t.dept+' department. Please choose another day.';
   var m=monthOf(d),same=0;
@@ -385,8 +408,8 @@ function dateCheck(i,el){
   if(msg){ROWS.pl[i].d='';el.value='';alert2(msg)}
 }
 function bookedCard(){
-  var cm=new Date().toISOString().slice(0,7),nx=new Date(new Date().getFullYear(),new Date().getMonth()+1,1).toISOString().slice(0,7),ms={};
-  ms[cm]=1;ms[nx]=1;S.days.forEach(function(d){if(d.month>=cm)ms[d.month]=1});
+  var cm=new Date().toISOString().slice(0,7),ms={};
+  for(var k=0;k<MAXMONTHS;k++)ms[addMon(cm,k)]=1;S.days.forEach(function(d){if(d.month>=cm)ms[d.month]=1});
   var h='<div class="card"><h3>Booked dates</h3><p class="meta">Each day can be used by one department only, and only '+MAXACT+' activities are allowed per month.</p>';
   Object.keys(ms).sort().forEach(function(m){
     var l=S.days.filter(function(d){return d.month===m}).sort(function(a,b){return a.date<b.date?-1:1}),left=freeSlots(m).length;
@@ -405,23 +428,29 @@ function addPlan(){
   if(!chk('pl_d','Please choose your department.')||!chk('pl_g','Please write your goals.'))return;
   var rows=ROWS.pl.filter(function(r){return r.a.trim()});
   if(!rows.length){alert2('Add at least one activity.');return}
-  var acts=rows.map(function(r){return r.a.trim()+(r.d?' ('+r.d+')':'')+(r.w.trim()?' - '+r.w.trim():'')}).join('\n');
-  var cnt={},seen={};
+  var rg=plRange(),cm=new Date().toISOString().slice(0,7);
+  if(PLP.m<cm){alert2('The plan cannot start in a past month.');return}
+  var cnt={},seen={},total=0,items=[];
   for(var i=0;i<rows.length;i++){
-    var r=rows[i];
+    var r=rows[i],cost=money(r.c);
+    if(String(r.c).trim()===''||isNaN(cost)||cost<0){alert2('Enter the cost for "'+r.a.trim()+'" (write 0 if it costs nothing).');return}
     if(!r.d){alert2('Choose a date for "'+r.a.trim()+'".');return}
+    if(r.d<rg[0]||r.d>rg[1]){alert2('"'+r.a.trim()+'" is on '+r.d+', outside the period of this plan ('+rg[0]+' to '+rg[1]+').');return}
+    total+=cost;items.push({a:r.a.trim().slice(0,300),d:r.d,w:r.w.trim().slice(0,100),c:cost});
     var t=dayTaken(r.d);if(t){alert2(r.d+' is already booked by '+(t.by===S.me?'you':'the '+t.dept+' department')+'. Please choose another day.');return}
     if(seen[r.d]){alert2('You picked '+r.d+' twice. Each activity needs its own day.');return}seen[r.d]=1;
     var m=monthOf(r.d);cnt[m]=(cnt[m]||0)+1;
     if(cnt[m]>freeSlots(m).length){alert2(monthLabel(m)+' only has '+freeSlots(m).length+' free place(s) left (maximum '+MAXACT+' activities per month).');return}
   }
-  var doc={by:S.me,month:$('#pl_m').value,dept:$('#pl_d').value,goals:$('#pl_g').value.trim(),acts:acts,budget:$('#pl_b').value,exp:$('#pl_e').value,support:$('#pl_s').value,status:'submitted',comments:[],createdAt:Date.now()};
+  items.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0});
+  var acts=items.map(function(r){return r.a+' ('+r.d+')'+(r.w?' - '+r.w:'')+' - '+eur(r.c)}).join('\n');
+  var doc={by:S.me,month:PLP.m,upto:addMon(PLP.m,PLP.n-1),dept:$('#pl_d').value,goals:$('#pl_g').value.trim(),items:items,acts:acts,budget:String(Math.round(total*100)/100),exp:$('#pl_e').value,support:$('#pl_s').value,status:'submitted',comments:[],createdAt:Date.now()};
   var saved=ROWS.pl,b=FB.writeBatch(FB.db),used={};
   b.set(FB.doc(FB.db,'plans',newId('plans')),doc);
   rows.forEach(function(r){var m=monthOf(r.d),free=freeSlots(m).filter(function(x){return !used[x]}),sid=free[0];used[sid]=1;
-    b.set(FB.doc(FB.db,'days',r.d),{date:r.d,month:m,dept:doc.dept,by:S.me,act:r.a.trim(),slot:sid,createdAt:Date.now()});
+    b.set(FB.doc(FB.db,'days',r.d),{date:r.d,month:m,dept:doc.dept,by:S.me,act:r.a.trim().slice(0,300),slot:sid,createdAt:Date.now()});
     b.set(FB.doc(FB.db,'slots',sid),{month:m,date:r.d,by:S.me,createdAt:Date.now()})});
-  ROWS.pl=[{a:'',d:'',w:''}];
+  ROWS.pl=[{a:'',d:'',w:'',c:''}];
   put(b.commit().catch(function(){ROWS.pl=saved;render();throw {friendly:true,message:'One of your dates was just booked by someone else. Please check the Booked dates list and choose another day.'}}),'Action plan submitted and dates booked. Thank you!');
 }
 function addReport(){
@@ -493,36 +522,41 @@ function sec(t){return '<div class="fsec">'+t+'</div>'}
 function ok2(t){var e=document.createElement('div');e.className='note';e.textContent=t;e.style.color='var(--ok)';e.style.background='#e9f7ef';e.style.borderColor='#bfe3cf';var m=$('#main');if(m)m.prepend(e);setTimeout(function(){e.remove()},3500)}
 function flash(t){window.__flash=t}
 var _render=render;render=function(){_render();if(window.__flash){var t=window.__flash;window.__flash=null;ok2(t)}};
-var ROWS={ro:[{name:'',role:''}],pl:[{a:'',d:'',w:''}]};
+var ROWS={ro:[{name:'',role:''}],pl:[{a:'',d:'',w:'',c:''}]};
 function rowsHtml(k){
   if(k==='ro')return ROWS.ro.map(function(r,i){return '<div class="rowx"><input placeholder="Full name" value="'+esc(r.name)+'" oninput="ROWS.ro['+i+'].name=this.value"><input list="rolelist" placeholder="Role - pick or type" value="'+esc(r.role)+'" oninput="ROWS.ro['+i+'].role=this.value"><button class="xbtn" onclick="delRow(\'ro\','+i+')" aria-label="Remove">&times;</button></div>'}).join('')+'<datalist id="rolelist">'+allRoles().map(function(x){return '<option value="'+esc(x)+'">'}).join('')+'</datalist>';
-  return ROWS.pl.map(function(r,i){return '<div class="rowp"><input class="a" placeholder="Activity" value="'+esc(r.a)+'" oninput="ROWS.pl['+i+'].a=this.value"><button class="xbtn" onclick="delRow(\'pl\','+i+')" aria-label="Remove">&times;</button><input type="date" value="'+esc(r.d)+'" onchange="ROWS.pl['+i+'].d=this.value;dateCheck('+i+',this)"><input placeholder="Responsible person" value="'+esc(r.w)+'" oninput="ROWS.pl['+i+'].w=this.value"></div>'}).join('');
+  var rg=plRange();
+  return ROWS.pl.map(function(r,i){return '<div class="rowp"><input class="a" placeholder="Activity" aria-label="Activity" value="'+esc(r.a)+'" oninput="ROWS.pl['+i+'].a=this.value"><input class="c" inputmode="decimal" placeholder="Cost (€)" aria-label="Cost in euro" value="'+esc(r.c)+'" oninput="ROWS.pl['+i+'].c=this.value;plTotal()"><button class="xbtn" onclick="delRow(\'pl\','+i+')" aria-label="Remove">&times;</button><input type="date" aria-label="Date" min="'+rg[0]+'" max="'+rg[1]+'" value="'+esc(r.d)+'" onchange="ROWS.pl['+i+'].d=this.value;dateCheck('+i+',this)"><input class="w" placeholder="Responsible person" value="'+esc(r.w)+'" oninput="ROWS.pl['+i+'].w=this.value"></div>'}).join('');
 }
 function refreshRows(k){$('#'+k+'_rows').innerHTML=rowsHtml(k)}
-function addRow(k){ROWS[k].push(k==='ro'?{name:'',role:''}:{a:'',d:'',w:''});refreshRows(k)}
-function delRow(k,i){ROWS[k].splice(i,1);if(!ROWS[k].length)ROWS[k].push(k==='ro'?{name:'',role:''}:{a:'',d:'',w:''});refreshRows(k)}
+function addRow(k){ROWS[k].push(k==='ro'?{name:'',role:''}:{a:'',d:'',w:'',c:''});refreshRows(k)}
+function delRow(k,i){ROWS[k].splice(i,1);if(!ROWS[k].length)ROWS[k].push(k==='ro'?{name:'',role:''}:{a:'',d:'',w:'',c:''});refreshRows(k);if(k==='pl')plTotal()}
 function nextSunday(){var d=new Date();d.setDate(d.getDate()+((7-d.getDay())%7));return d.toISOString().slice(0,10)}
 function chk(id,msg){var el=$('#'+id);if(!el.value.trim()){el.style.borderColor='var(--bad)';el.focus();alert2(msg);return false}el.style.borderColor='';return true}
 
 // ---------- ACTION PLAN ----------
 VIEWS.plan=function(u){
   var mine=S.plans.filter(function(p){return p.by===u.id}).reverse();
-  var m=new Date().toISOString().slice(0,7);
-  var h='<div class="sheet">'+formHead('Monthly Action Plan','What your department will do this month')+'<div class="fbody">'+
+  var cm=new Date().toISOString().slice(0,7);if(PLP.m<cm)PLP.m=cm;
+  var h='<div class="sheet">'+formHead('Action Plan','What your department will do in the next 1 to '+MAXMONTHS+' months')+'<div class="fbody">'+
   sec('1. Department')+
-  '<div class="row"><div><label>Department</label>'+deptSelect('pl_d',u.dept)+'</div><div><label>Month</label><input id="pl_m" type="month" value="'+m+'"></div></div>'+
+  '<label>Department</label>'+deptSelect('pl_d',u.dept)+
+  '<div class="row"><div><label>Starting month</label><input id="pl_m" type="month" min="'+cm+'" value="'+PLP.m+'" onchange="plPeriodChange()"></div><div><label>Plan covers</label><select id="pl_n" onchange="plPeriodChange()">'+[1,2,3].map(function(n){return '<option value="'+n+'"'+(PLP.n===n?' selected':'')+'>'+n+(n===1?' month':' months')+'</option>'}).join('')+'</select></div></div>'+
+  '<p class="meta">Period: <b id="pl_per">'+planPeriod({month:PLP.m,upto:addMon(PLP.m,PLP.n-1)})+'</b></p>'+
   '<label>Prepared by</label><input value="'+esc(u.name)+'" disabled>'+
   sec('2. Goals')+
-  '<label>Main goals for this month</label><textarea id="pl_g" placeholder="e.g. Grow youth attendance, train 5 new volunteers"></textarea>'+
-  sec('3. Planned activities')+'<p class="meta" style="margin:6px 0 0">Every activity needs a date. A date can be used by one department only, and each month allows '+MAXACT+' activities in total.</p>'+
+  '<label>Main goals for this period</label><textarea id="pl_g" placeholder="e.g. Grow youth attendance, train 5 new volunteers"></textarea>'+
+  sec('3. Planned activities')+'<p class="meta" style="margin:6px 0 0">Write each activity with its own cost. Every activity needs a date inside the period above. A date can be used by one department only, and each month allows '+MAXACT+' activities in total.</p>'+
   '<div id="pl_rows">'+rowsHtml('pl')+'</div><button class="btn sm ghost" onclick="addRow(\'pl\')">+ Add activity</button>'+
+  '<div class="ptot" id="pl_tot"></div>'+
   sec('4. Resources')+
-  '<div class="row"><div><label>Budget needed (€)</label><input id="pl_b" inputmode="decimal" placeholder="0"></div><div><label>Expected attendance</label><input id="pl_e" inputmode="numeric" placeholder="0"></div></div>'+
+  '<label>Expected attendance</label><input id="pl_e" inputmode="numeric" placeholder="0">'+
   '<label>Support needed from leadership</label><textarea id="pl_s" placeholder="Anything you need from the pastors or bishop"></textarea>'+
   '<button class="btn gold" style="width:100%;margin-top:18px" onclick="addPlan()">Submit action plan</button></div></div>'+
   '<h3>My submitted plans</h3>';
   h=bookedCard()+h;
   h+=mine.length?mine.map(function(p){return itemCard(p,'plan')}).join(''):empty('No plans submitted yet.');
+  setTimeout(plTotal,0);
   return h;
 };
 // ---------- MONTHLY REPORT ----------
@@ -581,10 +615,15 @@ function rosterCard(p,review){
   return h+'</div>';
 }
 function line(l,v){return v?'<p style="margin:6px 0;white-space:pre-line"><b>'+l+':</b> '+esc(v)+'</p>':''}
+function actsTable(p){
+  var t=0,h='<p style="margin:6px 0 0"><b>Activities and costs:</b></p><table class="acts"><tr><th>Activity</th><th>Date</th><th class="n">Cost</th></tr>';
+  p.items.forEach(function(r){var c=parseFloat(r.c)||0;t+=c;h+='<tr><td>'+esc(r.a)+(r.w?'<div class="meta">'+esc(r.w)+'</div>':'')+'</td><td>'+esc(r.d)+'</td><td class="n">'+esc(eur(c))+'</td></tr>'});
+  return h+'<tr class="t"><td colspan="2">Total</td><td class="n">'+esc(eur(t))+'</td></tr></table>';
+}
 function itemCard(p,kind,review){
-  var body=kind==='plan'?line('Goals',p.goals)+line('Activities',p.acts)+line('Budget',eur(p.budget))+line('Expected attendance',p.exp)+line('Support needed',p.support):
+  var body=kind==='plan'?line('Goals',p.goals)+(Array.isArray(p.items)?actsTable(p):line('Activities',p.acts)+line('Budget',eur(p.budget)))+line('Expected attendance',p.exp)+line('Support needed',p.support):
     line('Accomplished',p.done)+line('Attendance',p.att)+line('New people',p.nw)+line('Challenges',p.chal)+line('Income',eur(p.inc))+line('Expenses',eur(p.exp))+line('Next month',p.next);
-  var h='<div class="card"><span class="tag '+esc(p.status)+'">'+esc(p.status)+'</span> <b>'+esc(p.dept||'Department')+'</b> · '+monthLabel(p.month)+'<div class="meta">By '+esc(nameOf(p.by))+'</div>'+body;
+  var h='<div class="card"><span class="tag '+esc(p.status)+'">'+esc(p.status)+'</span> <b>'+esc(p.dept||'Department')+'</b> · '+(kind==='plan'?planPeriod(p):monthLabel(p.month))+'<div class="meta">By '+esc(nameOf(p.by))+'</div>'+body;
   h+=commentsHtml(p);
   if(review)h+=reviewControls(p,kind);
   return h+'</div>';
@@ -996,17 +1035,95 @@ VIEWS.boards=function(u){
   h+='<p class="meta">'+(boardTab==='in'?'Only members of the '+BOARDS[mine]+' can see these messages.':'Members of both boards can see these messages. '+BOARDS[other]+' members: '+boardMembers(other)+'.')+'</p>';
   var list=boardThread(u,boardTab);
   h+=list.length?'<div class="chat">'+list.map(function(m){var own=m.by===S.me;
-    return '<div class="msg'+(own?' own':'')+'"><div class="mh"><b>'+esc(nameOf(m.by))+'</b>'+(boardTab==='out'?' · '+BOARDS[m.from]:'')+' · '+new Date(m.createdAt||0).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</div><div class="mt">'+esc(m.text)+'</div>'+((own||can(u,'admin'))?'<button class="link" onclick="delBoardMsg(\''+sid(m.id)+'\')">Delete</button>':'')+'</div>'}).join('')+'</div>':empty('No messages yet. Write the first one below.');
-  h+='<div class="card"><label>'+(boardTab==='in'?'Message to your board':'Message to the '+BOARDS[other])+'</label><textarea id="bm_t" rows="3" maxlength="2000" placeholder="Write a message..."></textarea><button class="btn gold" onclick="sendBoardMsg()">Send</button></div>';
+    return '<div class="msg'+(own?' own':'')+'"><div class="mh"><b>'+esc(nameOf(m.by))+'</b>'+(boardTab==='out'?' · '+BOARDS[m.from]:'')+' · '+new Date(m.createdAt||0).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</div>'+(m.text?'<div class="mt">'+esc(m.text)+'</div>':'')+boardAttHtml(m)+((own||can(u,'admin'))?'<button class="link" onclick="delBoardMsg(\''+sid(m.id)+'\')">Delete</button>':'')+'</div>'}).join('')+'</div>':empty('No messages yet. Write the first one below.');
+  h+='<div class="card"><label>'+(boardTab==='in'?'Message to your board':'Message to the '+BOARDS[other])+'</label><textarea id="bm_t" rows="3" maxlength="2000" placeholder="Write a message..."></textarea>'+
+  '<div class="row" style="margin:4px 0 8px"><div><label class="btn sm ghost" style="display:block;text-align:center;cursor:pointer">📷 Photo<input type="file" accept="image/*" style="display:none" onchange="pickBoardFile(this,\'image\')"></label></div><div><label class="btn sm ghost" style="display:block;text-align:center;cursor:pointer">📎 Document<input type="file" accept="'+BDOC_ACCEPT+'" style="display:none" onchange="pickBoardFile(this,\'doc\')"></label></div></div>'+
+  '<div id="bm_f" class="meta">'+boardFileNote()+'</div>'+
+  '<button class="btn gold" id="bm_send" onclick="sendBoardMsg()">Send</button></div>';
   markBoardSeen(u,boardTab);
   return h;
 };
-function sendBoardMsg(){
-  var u=me(),t=$('#bm_t').value.trim();if(!t){alert2('Write a message first.');return}
-  if(!BOARDS[u.board])return;
-  put(FB.setDoc(FB.doc(FB.db,'boardMsgs',newId('boardMsgs')),{by:S.me,from:u.board,to:boardTab==='in'?u.board:otherBoard(u.board),text:t,createdAt:Date.now()}),'Message sent.');
+// ---------- photos and documents in board messages ----------
+// The file itself is kept in its own record (boardFiles) so the chat stays
+// quick to load; the message only carries the name and, for photos, a small
+// preview. Files are stored in the database (no paid Firebase plan needed),
+// so each file must stay under about 700 KB. Photos are shrunk automatically.
+var BDOC_TYPES={pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',ppt:'application/vnd.ms-powerpoint',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',txt:'text/plain',csv:'text/csv'};
+var BDOC_ACCEPT=Object.keys(BDOC_TYPES).map(function(e){return '.'+e}).join(',');
+var BDOC_MAX=700*1024,BIMG_MAX=900000,BFILE=null,BSENDING=false;
+function kb(n){return n<1000000?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB'}
+function boardFileNote(){
+  if(!BFILE)return 'You can add one photo or document (PDF, Word, Excel, PowerPoint or text, up to '+kb(BDOC_MAX)+') to a message.';
+  return (BFILE.kind==='image'?'📷 ':'📎 ')+'Attached: <b>'+esc(BFILE.name)+'</b> ('+kb(BFILE.size)+') <button class="link" onclick="BFILE=null;$(\'#bm_f\').innerHTML=boardFileNote()">Remove</button>'+(BFILE.thumb?'<div class="att"><img src="'+esc(BFILE.thumb)+'" alt="Photo preview"></div>':'');
 }
-function delBoardMsg(id){if(!confirm('Delete this message?'))return;put(FB.deleteDoc(FB.doc(FB.db,'boardMsgs',id)))}
+function shrinkImg(img,maxSide,q){var s=Math.min(1,maxSide/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*s));c.height=Math.max(1,Math.round(img.height*s));var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
+function pickBoardFile(inp,kind){
+  var f=inp.files&&inp.files[0],box=$('#bm_f');inp.value='';if(!f)return;
+  var say=function(t){BFILE=null;box.innerHTML='<span style="color:var(--bad)">'+esc(t)+'</span>'};
+  if(kind==='image'){
+    if(!/^image\//.test(f.type)){say('That file is not a photo.');return}
+    if(f.size>25e6){say('That photo is too large.');return}
+    var img=new Image(),url=URL.createObjectURL(f);box.textContent='Preparing photo...';
+    img.onload=function(){URL.revokeObjectURL(url);
+      var d=shrinkImg(img,1600,0.8);if(d.length>BIMG_MAX)d=shrinkImg(img,1200,0.65);if(d.length>BIMG_MAX)d=shrinkImg(img,900,0.55);
+      if(d.length>BIMG_MAX){say('That photo is too large. Try a smaller one.');return}
+      BFILE={kind:'image',name:(f.name||'photo').replace(/\.[^.]*$/,'')+'.jpg',type:'image/jpeg',data:d,size:Math.round((d.length-23)*3/4),thumb:shrinkImg(img,360,0.6)};box.innerHTML=boardFileNote()};
+    img.onerror=function(){URL.revokeObjectURL(url);say('Could not read that photo. Try a JPG or PNG photo.')};img.src=url;return}
+  var ext=String(f.name||'').split('.').pop().toLowerCase(),type=BDOC_TYPES[ext];
+  if(!type){say('This kind of file cannot be sent. Use PDF, Word, Excel, PowerPoint or a text file.');return}
+  if(f.size>BDOC_MAX){say('"'+f.name+'" is '+kb(f.size)+'. The limit is '+kb(BDOC_MAX)+'. Try saving a smaller copy (for example as PDF).');return}
+  var r=new FileReader();box.textContent='Preparing document...';
+  r.onload=function(){var b64=String(r.result).split(',')[1]||'';BFILE={kind:'doc',name:String(f.name).slice(0,150),type:type,data:'data:'+type+';base64,'+b64,size:f.size};box.innerHTML=boardFileNote()};
+  r.onerror=function(){say('Could not read that file.')};r.readAsDataURL(f);
+}
+function okThumb(t){return typeof t==='string'&&t.length<150000&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(t)}
+function boardAttHtml(m){
+  var f=m.file;if(!f||typeof f!=='object'||!f.id)return '';
+  var id=sid(f.id);
+  if(f.kind==='image')return '<div class="att">'+(okThumb(f.thumb)?'<img src="'+esc(f.thumb)+'" alt="Photo" onclick="openBoardFile(\''+id+'\')">':'')+'<button class="btn sm ghost" onclick="openBoardFile(\''+id+'\')">📷 View photo</button></div>';
+  return '<div class="att"><button class="btn sm ghost" onclick="openBoardFile(\''+id+'\')">📎 Download '+esc(f.name||'document')+(f.size?' ('+kb(+f.size||0)+')':'')+'</button></div>';
+}
+function dataToBlob(d,type){var b=atob(String(d).split(',')[1]||''),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new Blob([a],{type:type})}
+function saveBlob(blob,name){var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name||'file';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},60000)}
+function openBoardFile(id){
+  ok2('Opening...');
+  FB.getDoc(FB.doc(FB.db,'boardFiles',id)).then(function(s){
+    if(!s.exists()){alert2('This file is no longer available.');return}
+    var f=s.data(),name=String(f.name||'file').replace(/[\\/:*?"<>|]/g,'_');
+    if(!/^data:[-a-z0-9.+\/]+;base64,/i.test(f.data||'')){alert2('This file could not be opened.');return}
+    if(/^data:image\/jpeg;base64,/.test(f.data)){
+      var blob=dataToBlob(f.data,'image/jpeg'),u=URL.createObjectURL(blob),o=document.createElement('div');o.className='ovl';
+      var im=document.createElement('img');im.src=u;im.alt='Photo';
+      var bar=document.createElement('div'),dl=document.createElement('button'),cl=document.createElement('button');
+      dl.className='btn sm gold';dl.textContent='Download';dl.onclick=function(e){e.stopPropagation();saveBlob(blob,name)};
+      cl.className='btn sm';cl.textContent='Close';
+      bar.appendChild(dl);bar.appendChild(cl);o.appendChild(im);o.appendChild(bar);
+      o.onclick=function(e){if(e.target===o||e.target===cl){o.remove();URL.revokeObjectURL(u)}};
+      document.body.appendChild(o);return}
+    // Documents are always downloaded, never opened inside the app.
+    saveBlob(dataToBlob(f.data,'application/octet-stream'),name);
+  }).catch(showErr);
+}
+function sendBoardMsg(){
+  var u=me(),t=$('#bm_t').value.trim();if(!t&&!BFILE){alert2('Write a message or add a photo or document first.');return}
+  if(!BOARDS[u.board]||BSENDING)return;
+  var to=boardTab==='in'?u.board:otherBoard(u.board),now=Date.now(),msg={by:S.me,from:u.board,to:to,text:t,createdAt:now};
+  if(!BFILE){put(FB.setDoc(FB.doc(FB.db,'boardMsgs',newId('boardMsgs')),msg),'Message sent.');return}
+  var f=BFILE,fid=newId('boardFiles'),b=FB.writeBatch(FB.db);
+  msg.file={id:fid,name:f.name,kind:f.kind,size:f.size};if(f.thumb)msg.file.thumb=f.thumb;
+  b.set(FB.doc(FB.db,'boardFiles',fid),{by:S.me,from:u.board,to:to,name:f.name,type:f.type,data:f.data,createdAt:now});
+  b.set(FB.doc(FB.db,'boardMsgs',newId('boardMsgs')),msg);
+  BSENDING=true;var btn=$('#bm_send');if(btn){btn.disabled=true;btn.textContent='Sending...'}
+  b.commit().then(function(){BFILE=null;BSENDING=false;flash('Message sent.');render()}).catch(function(e){BSENDING=false;if(btn){btn.disabled=false;btn.textContent='Send'}showErr(e)});
+}
+function delBoardMsg(id){
+  if(!confirm('Delete this message?'))return;
+  var m=S.bmsgs.find(function(x){return x.id===id}),b=FB.writeBatch(FB.db);
+  b.delete(FB.doc(FB.db,'boardMsgs',id));
+  if(m&&m.file&&m.file.id)b.delete(FB.doc(FB.db,'boardFiles',sid(m.file.id)));
+  put(b.commit());
+}
+function boardPreview(m){var t=String(m.text||'');if(t)return t;var f=m.file||{};return f.kind==='image'?'📷 Photo':'📎 '+String(f.name||'Document')}
 // ---------- announcement alerts ----------
 // 1) "New" tags and a badge on Home for announcements this phone has not seen.
 // 2) A phone alert while the app is open or in the background (free, no setup).
@@ -1043,7 +1160,7 @@ function notifyBoard(){
   if(visible)return;
   navigator.serviceWorker.ready.then(function(reg){fresh.forEach(function(m){
     var both=m.from!==m.to;
-    reg.showNotification(both?'🏛 Executive & Representative Boards':'🏛 '+BOARDS[m.from],{body:(nameOf(m.by)+': '+String(m.text||'')).slice(0,240),icon:'icon-192.png',badge:'icon-192.png',tag:'board-'+(both?'both':'in-'+m.from),renotify:true,data:{url:'./#boards-'+(both?'out':'in'),go:'boards-'+(both?'out':'in')}})})}).catch(function(){});
+    reg.showNotification(both?'🏛 Executive & Representative Boards':'🏛 '+BOARDS[m.from],{body:(nameOf(m.by)+': '+boardPreview(m)).slice(0,240),icon:'icon-192.png',badge:'icon-192.png',tag:'board-'+(both?'both':'in-'+m.from),renotify:true,data:{url:'./#boards-'+(both?'out':'in'),go:'boards-'+(both?'out':'in')}})})}).catch(function(){});
 }
 function alertsCard(){
   if(+lsGet('elim_alert_later')>Date.now())return '';

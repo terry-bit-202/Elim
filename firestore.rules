@@ -104,7 +104,16 @@ service cloud.firestore {
     }
     match /plans/{id} {
       allow read: if workRead();
-      allow create: if workCreate(id) && newData().acts is list;
+      // Each activity is saved with its own date and cost (items); a plan can
+      // cover up to 3 months (month = first month, upto = last month).
+      allow create: if workCreate(id)
+        && newData().get('acts', '') is string
+        && newData().get('items', []) is list
+        && newData().get('items', []).size() <= 30
+        && newData().month is string && newData().month.matches('^[0-9]{4}-[0-9]{2}$')
+        && newData().get('upto', newData().month) is string
+        && newData().get('upto', newData().month).matches('^[0-9]{4}-[0-9]{2}$')
+        && newData().get('upto', newData().month) >= newData().month;
       allow update: if workUpdate();
       allow delete: if isBishop();
     }
@@ -252,12 +261,58 @@ service cloud.firestore {
     match /boardMsgs/{id} {
       allow read: if onBoard() && (oldData().from == myBoard() || oldData().to == myBoard());
       allow create: if onBoard() && createdByMe() && safeId(id)
-        && newData().keys().hasOnly(['by', 'from', 'to', 'text', 'createdAt'])
+        && newData().keys().hasOnly(['by', 'from', 'to', 'text', 'createdAt', 'file'])
         && newData().from == myBoard()
         && newData().to in ['exec', 'rep']
-        && shortText(newData().text, 2000) && newData().text.size() > 0
+        && shortText(newData().text, 2000)
+        && (newData().text.size() > 0 || newData().get('file', null) != null)
+        && (newData().get('file', null) == null || fileOk(newData().file))
         && newData().createdAt is number;
       // The writer can delete their own message; the Bishop can delete any.
+      allow delete: if (signedIn() && isMine()) || isBishop();
+    }
+
+    // A photo or document attached to a board message. The message only holds
+    // the name and a small preview; the file itself must be sent together with
+    // the message, by the same person, to the same board.
+    function fileOk(f) {
+      let saved = getAfter(/databases/$(database)/documents/boardFiles/$(f.id)).data;
+      return f is map
+        && f.keys().hasOnly(['id', 'name', 'kind', 'size', 'thumb'])
+        && f.id is string && safeId(f.id)
+        && shortText(f.name, 200)
+        && f.kind in ['image', 'doc']
+        && f.size is number
+        && (f.get('thumb', null) == null
+            || (f.thumb is string && f.thumb.size() < 150000
+                && f.thumb.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')))
+        && saved.by == uid()
+        && saved.from == newData().from
+        && saved.to == newData().to
+        && saved.name == f.name;
+    }
+
+    // ---------- photos and documents sent in board messages ----------
+    // Same readers as the message. Only photos (JPEG) and common office
+    // documents, each under about 700 KB, can be saved. Nobody can change a file.
+    match /boardFiles/{id} {
+      allow read: if onBoard() && (oldData().from == myBoard() || oldData().to == myBoard());
+      allow create: if onBoard() && createdByMe() && safeId(id)
+        && newData().keys().hasOnly(['by', 'from', 'to', 'name', 'type', 'data', 'createdAt'])
+        && newData().from == myBoard()
+        && newData().to in ['exec', 'rep']
+        && shortText(newData().name, 200) && newData().name.size() > 0
+        && newData().type in ['image/jpeg', 'application/pdf', 'application/msword',
+             'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+             'application/vnd.ms-excel',
+             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+             'application/vnd.ms-powerpoint',
+             'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+             'text/plain', 'text/csv']
+        && newData().data is string
+        && newData().data.size() <= 990000
+        && newData().data.matches('^data:' + newData().type + ';base64,[A-Za-z0-9+/=]+$')
+        && newData().createdAt is number;
       allow delete: if (signedIn() && isMine()) || isBishop();
     }
 

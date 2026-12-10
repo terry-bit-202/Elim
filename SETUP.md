@@ -286,8 +286,50 @@ scripts or copies of it that someone else runs.
 - The Firebase settings at the top of `index.html` (`apiKey` and so on) are
   meant to be public. They are not passwords.
 - The app does not use Firebase Storage, so there are no Storage rules to set.
+  (Photos and documents in board messages are kept in the database itself; see
+  part 9.)
 - Everything people type (messages, reports, prayers, names) is shown as plain
   text, so it cannot run as code in someone else's phone.
+
+---
+
+## 9. Action plans for up to 3 months, and photos and documents in board messages
+
+**What changed**
+
+- In the action plan, each activity now has its own **cost** next to it. The
+  app adds the costs together and shows the total, so there is no separate
+  "Budget" box any more.
+- A leader can make one plan for **1, 2 or 3 months** ("Starting month" and
+  "Plan covers"). Every activity's date must be inside that period. The limit
+  of 3 activities per month and one department per day stays the same.
+- On the **Boards** page, members can add **one photo or one document** to a
+  message (PDF, Word, Excel, PowerPoint, or a text/CSV file).
+  - Photos are made smaller automatically before sending.
+  - Documents can be up to **700 KB**. Bigger files are refused with a message;
+    saving a smaller copy as PDF usually fixes it.
+  - Only members of the board(s) that can see the message can open its photo
+    or document, exactly like the message text. Deleting the message also
+    deletes its file.
+  - Documents are always downloaded, never opened inside the app.
+
+**Why there is a 700 KB limit**
+
+Firebase's file storage (Cloud Storage) now needs the paid Blaze plan, even for
+small use. To keep the app free, files are saved in the database, which allows
+about 1 MB per record. That is plenty for phone photos and normal documents,
+but not for videos or very large PDFs.
+
+**What you need to do (required, 2 minutes)**
+
+Publish the new database rules, the same way as before:
+
+1. Open `firestore.rules` in this repository and copy all of it.
+2. Go to the Firebase console → **Firestore Database** → **Rules**.
+3. Select everything there, paste, and press **Publish**.
+
+Until you do this, sending a photo or document in a board message will show an
+error. You do **not** need to turn on Firebase Storage or change your plan.
 
 ---
 
