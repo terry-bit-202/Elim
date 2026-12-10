@@ -101,6 +101,7 @@ a.btn{display:inline-block;text-decoration:none}
 .ptab{width:100%;border-collapse:collapse;margin:8px 0;font-family:system-ui;font-size:14px}
 .ptab td{padding:6px 8px;border-bottom:1px solid var(--line)}.ptab td:last-child{color:var(--mut);text-align:right}
 @media print{body.pr1 #main>*:not(.pr-on){display:none!important}.pr-on{border:0!important}header,nav,.tabs,.btn,textarea,.note{display:none!important}body{background:#fff}.card{break-inside:avoid}}
+.pwl{list-style:none;padding:0;margin:4px 0 10px;font-size:13px;color:var(--mut);font-family:system-ui}.pwl li.ok{color:var(--ok)}
 .ck{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:15px;color:var(--ink)}.ck input{width:auto;flex:none}
 nav button{position:relative}.badge{position:absolute;top:3px;left:calc(50% + 6px);background:var(--bad);color:#fff;border-radius:99px;font-size:11px;min-width:18px;padding:1px 5px;line-height:16px;font-family:system-ui}
 
@@ -161,7 +162,7 @@ function empty(t){return '<div class="empty">'+t+'</div>'}
 // ---------- auth & live data (Firebase) ----------
 var loginMode='login',PENDING_NAME='',PENDING_JOIN=[],SELF=null,UNSUBS=[],SRC={};
 function errMsg(e){if(e&&e.friendly)return e.message;var c=(e&&e.code)||'';
-  var m={'auth/invalid-credential':'Email or password is not correct.','auth/wrong-password':'Email or password is not correct.','auth/user-not-found':'Email or password is not correct.','auth/invalid-email':'That email address is not valid.','auth/email-already-in-use':'That email is already registered. Try signing in.','auth/weak-password':'Password must be at least 6 characters.','auth/too-many-requests':'Too many tries. Please wait a few minutes.','auth/network-request-failed':'No internet connection.','auth/missing-password':'Enter your password.','permission-denied':'You do not have permission to do that.'};
+  var m={'auth/invalid-credential':'Email or password is not correct.','auth/wrong-password':'Email or password is not correct.','auth/user-not-found':'Email or password is not correct.','auth/invalid-email':'That email address is not valid.','auth/email-already-in-use':'That email is already registered. Try signing in.','auth/weak-password':'That password is too weak. '+PW_RULE,'auth/password-does-not-meet-requirements':'That password is too weak. '+PW_RULE,'auth/requires-recent-login':'Please sign out, sign in again, then change your password.','auth/too-many-requests':'Too many tries. Please wait a few minutes.','auth/network-request-failed':'No internet connection.','auth/missing-password':'Enter your password.','permission-denied':'You do not have permission to do that.'};
   return m[c]||('Something went wrong ('+(c||(e&&e.message)||'error')+').')}
 function showErr(e){console.error(e);var t=errMsg(e),l=$('#lerr');if(l)l.textContent=t;else alert2(t)}
 function put(pr,msg){pr.catch(showErr);if(msg)flash(msg);render()}
@@ -176,24 +177,92 @@ function renderLogin(){snowOn();
   '<div class="tabs"><button class="'+(login?'on':'')+'" onclick="loginMode=\'login\';renderLogin()">Sign in</button><button class="'+(!login?'on':'')+'" onclick="loginMode=\'reg\';renderLogin()">Join as member</button></div>'+
   '<div class="card">'+(login?
    '<label>Email</label><input id="le" type="email" autocomplete="username"><label>Password</label><input id="lp" type="password" autocomplete="current-password"><button class="btn gold" style="width:100%" onclick="doLogin()">Sign in</button><p style="text-align:center;margin:12px 0 0"><a href="#" class="meta" onclick="doReset();return false">Forgot password?</a></p>':
-   '<label>Full name</label><input id="rn" autocomplete="name"><label>Email</label><input id="re" type="email" autocomplete="username"><label>Choose a password (8+ characters)</label><input id="rp" type="password" autocomplete="new-password"><label>Departments you would like to join (optional)</label>'+DEPTS.map(function(d){return '<label class="ck"><input type="checkbox" class="rj" value="'+esc(d)+'">'+esc(d)+'</label>'}).join('')+'<button class="btn gold" style="width:100%" onclick="doReg()">Create my account</button>')+
+   '<label>Full name</label><input id="rn" autocomplete="name"><label>Email</label><input id="re" type="email" autocomplete="username"><label>Choose a password</label><input id="rp" type="password" autocomplete="new-password" oninput="pwHint(this.value,\'rph\')"><div id="rph">'+pwChecklist('')+'</div><label>Departments you would like to join (optional)</label>'+DEPTS.map(function(d){return '<label class="ck"><input type="checkbox" class="rj" value="'+esc(d)+'">'+esc(d)+'</label>'}).join('')+'<button class="btn gold" style="width:100%" onclick="doReg()">Create my account</button>')+
   '<p id="lerr" class="meta" style="color:var(--bad);margin:8px 0 0"></p></div></div>';
 }
+// ---------- strong passwords ----------
+// Every new password needs: 8+ characters, a capital letter, a small letter, a number and a symbol.
+var PW_RULE='Use at least 8 characters with a capital letter, a small letter, a number and a symbol (like ! @ # $ %).';
+var PW_CHECKS=[['8 or more characters',function(p){return p.length>=8}],['A capital letter (A-Z)',function(p){return /[A-Z]/.test(p)}],['A small letter (a-z)',function(p){return /[a-z]/.test(p)}],['A number (0-9)',function(p){return /[0-9]/.test(p)}],['A symbol (like ! @ # $ %)',function(p){return /[^A-Za-z0-9\s]/.test(p)}]];
+function pwStrong(p){p=String(p||'');return PW_CHECKS.every(function(c){return c[1](p)})}
+function pwChecklist(p){return '<ul class="pwl">'+PW_CHECKS.map(function(c){var ok=c[1](p);return '<li class="'+(ok?'ok':'')+'">'+(ok?'✓ ':'○ ')+c[0]+'</li>'}).join('')+'</ul>'}
+function pwHint(p,id){var e=document.getElementById(id);if(e)e.innerHTML=pwChecklist(p)}
+// Checks the app's rule, then the rule set in Firebase (if terry turned it on, see SETUP.md part 10).
+function pwCheck(p){
+  if(!pwStrong(p))return Promise.resolve(false);
+  if(!FB.validatePassword)return Promise.resolve(true);
+  return FB.validatePassword(FB.auth,p).then(function(st){return !!st.isValid}).catch(function(){return true});
+}
+// ---------- lockout after 3 wrong passwords ----------
+// After 3 wrong passwords for an email, sign-in for that email is paused on this phone/computer for 15 minutes.
+// Firebase also slows down repeated wrong tries on its own servers, on every device.
+var LOCK_TRIES=3,LOCK_MIN=15;
+function lockAll(){try{return JSON.parse(localStorage.getItem('elimLock')||'{}')||{}}catch(e){return {}}}
+function lockSave(o){try{localStorage.setItem('elimLock',JSON.stringify(o))}catch(e){}}
+function lockGet(em){var o=lockAll()[em.toLowerCase()];return o&&typeof o==='object'?o:{n:0,until:0}}
+function lockSet(em,v){var o=lockAll();if(v)o[em.toLowerCase()]=v;else delete o[em.toLowerCase()];lockSave(o)}
+function lockMinsLeft(em){var l=lockGet(em);return l.until>Date.now()?Math.ceil((l.until-Date.now())/60000):0}
+function lockedMsg(m){return 'Too many wrong passwords. Sign-in for this email is blocked on this device for '+m+' more minute'+(m===1?'':'s')+'. If you forgot your password, tap "Forgot password?" below.'}
 function doLogin(){
-  var em=$('#le').value.trim(),pw=$('#lp').value;
-  if(!em||!pw){$('#lerr').textContent='Enter your email and password.';return}
-  FB.signInWithEmailAndPassword(FB.auth,em,pw).catch(showErr);
+  var em=$('#le').value.trim(),pw=$('#lp').value,l=$('#lerr');l.style.color='';
+  if(!em||!pw){l.textContent='Enter your email and password.';return}
+  var m=lockMinsLeft(em);if(m){l.textContent=lockedMsg(m);return}
+  FB.signInWithEmailAndPassword(FB.auth,em,pw).then(function(cred){
+    lockSet(em,null);
+    // Old passwords that do not follow the new rule must be changed before using the app.
+    if(!pwStrong(pw))try{localStorage.setItem('elimWeak:'+cred.user.uid,'1')}catch(e){}
+    if(S.me===cred.user.uid)render();
+  }).catch(function(e){
+    var c=(e&&e.code)||'';
+    if(c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/user-not-found'){
+      var k=lockGet(em);k.n=(k.n||0)+1;
+      if(k.n>=LOCK_TRIES){lockSet(em,{n:0,until:Date.now()+LOCK_MIN*60000});l.textContent=lockedMsg(LOCK_MIN);return}
+      lockSet(em,{n:k.n,until:0});
+      var left=LOCK_TRIES-k.n;l.textContent='Email or password is not correct. '+left+' more '+(left===1?'try':'tries')+' before sign-in is blocked for '+LOCK_MIN+' minutes.';return;
+    }
+    if(c==='auth/too-many-requests'){l.textContent='Too many wrong tries. Firebase has paused sign-in for this account for a while. Wait, or tap "Forgot password?" below.';return}
+    showErr(e);
+  });
 }
 function doReg(){
   var n=$('#rn').value.trim(),em=$('#re').value.trim(),pw=$('#rp').value;
-  if(n.length<2||!em||pw.length<8){$('#lerr').textContent='Enter your name, email and a password of 8+ characters.';return}
-  PENDING_NAME=n;PENDING_JOIN=[].slice.call(document.querySelectorAll('.rj:checked')).map(function(x){return x.value});FB.createUserWithEmailAndPassword(FB.auth,em,pw).catch(showErr);
+  if(n.length<2||!em){$('#lerr').textContent='Enter your name and email.';return}
+  pwCheck(pw).then(function(ok){
+    if(!ok){$('#lerr').textContent='That password is too weak. '+PW_RULE;return}
+    PENDING_NAME=n;PENDING_JOIN=[].slice.call(document.querySelectorAll('.rj:checked')).map(function(x){return x.value});FB.createUserWithEmailAndPassword(FB.auth,em,pw).catch(showErr);
+  });
+}
+// ---------- change password ----------
+var PW_OPEN=false;
+function weakFlag(){try{return S.me&&localStorage.getItem('elimWeak:'+S.me)==='1'}catch(e){return false}}
+function renderPwPage(must){
+  $('#app').innerHTML='<div class="login"><img src="'+LOGO+'" alt="Elim International Ministries logo" style="width:100%;border-radius:14px;margin-bottom:12px"><div class="card"><h3>'+(must?'Please choose a stronger password':'Change my password')+'</h3>'+
+  (must?'<p class="meta">To keep everyone safe, passwords now need a capital letter, a small letter, a number and a symbol. Please choose a new one to continue.</p>':'')+
+  '<label>Current password</label><input id="pc" type="password" autocomplete="current-password"><label>New password</label><input id="pn" type="password" autocomplete="new-password" oninput="pwHint(this.value,\'pnh\')"><div id="pnh">'+pwChecklist('')+'</div><label>Type the new password again</label><input id="pn2" type="password" autocomplete="new-password">'+
+  '<button class="btn gold" style="width:100%" onclick="doChangePw()">Save new password</button>'+
+  '<p style="text-align:center;margin:12px 0 0">'+(must?'<a href="#" class="meta" onclick="logout();return false">Sign out</a>':'<a href="#" class="meta" onclick="PW_OPEN=false;render();return false">Cancel</a>')+'</p>'+
+  '<p id="lerr" class="meta" style="color:var(--bad);margin:8px 0 0"></p></div></div>';
+}
+function doChangePw(){
+  var cur=$('#pc').value,pn=$('#pn').value,pn2=$('#pn2').value,l=$('#lerr'),user=FB.auth.currentUser;
+  if(!user)return;
+  if(!cur){l.textContent='Enter your current password.';return}
+  if(pn!==pn2){l.textContent='The two new passwords are not the same.';return}
+  if(pn===cur){l.textContent='Choose a password different from your current one.';return}
+  pwCheck(pn).then(function(ok){
+    if(!ok){l.textContent='That password is too weak. '+PW_RULE;return}
+    l.style.color='var(--mut)';l.textContent='Saving...';
+    return FB.reauthenticateWithCredential(user,FB.EmailAuthProvider.credential(user.email,cur)).then(function(){return FB.updatePassword(user,pn)}).then(function(){
+      try{localStorage.removeItem('elimWeak:'+user.uid)}catch(e){}
+      PW_OPEN=false;flash('Your password was changed.');render();
+    });
+  }).catch(function(e){l.style.color='';var c=(e&&e.code)||'';l.textContent=(c==='auth/invalid-credential'||c==='auth/wrong-password')?'Your current password is not correct.':errMsg(e)});
 }
 function doReset(){
   var em=$('#le').value.trim();if(!em){$('#lerr').textContent='Type your email above, then tap Forgot password.';return}
   FB.sendPasswordResetEmail(FB.auth,em).then(function(){$('#lerr').style.color='var(--ok)';$('#lerr').textContent='A reset link was sent to your email.'}).catch(showErr);
 }
-function logout(){WELCOMED=false;var w=document.getElementById('welc');if(w)w.remove();forgetPush().then(function(){FB.signOut(FB.auth)})}
+function logout(){WELCOMED=false;PW_OPEN=false;var w=document.getElementById('welc');if(w)w.remove();forgetPush().then(function(){FB.signOut(FB.auth)})}
 function unsubAll(){UNSUBS.forEach(function(f){try{f()}catch(e){}});UNSUBS=[];SRC={}}
 function resetData(){['users','plans','reports','rosters','appts','prayers','news','joins','media','days','slots','compiled','bmsgs'].forEach(function(k){S[k]=[]})}
 function sortC(a){return a.sort(function(x,y){return (x.createdAt||0)-(y.createdAt||0)})}
@@ -262,10 +331,12 @@ function navFor(r){
 function render(){
   if(S.me&&!S.myDoc){$('#app').innerHTML='<div class="login"><p class="empty">Loading...</p></div>';return}
   var u=S.me?me():null;if(!u){renderLogin();return}
+  if(weakFlag()){renderPwPage(true);return}
+  if(PW_OPEN){renderPwPage(false);return}
   var nav=navFor(u.role);
   if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];if(WANT_VIEW.split('-')[1])boardTab=WANT_VIEW.split('-')[1];WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   if(!nav.some(function(n){return n[0]===S.view}))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v7</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="logout()">Sign out</button></header>'+
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v8</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
   var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
   if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}

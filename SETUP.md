@@ -336,6 +336,60 @@ error. You do **not** need to turn on Firebase Storage or change your plan.
 
 ---
 
+## 10. Strong passwords and blocking after 3 wrong tries
+
+**What changed in the app**
+
+- **New passwords must be strong.** When someone joins or changes their
+  password, it must have at least 8 characters, with a capital letter (A-Z), a
+  small letter (a-z), a number (0-9) and a symbol (like ! @ # $ %). A small
+  checklist under the password box turns green as each part is done.
+- **People with an old, weak password** are asked to choose a new strong one
+  the next time they sign in, before they can use the app.
+- **Anyone can change their password** with the 🔑 button at the top, next to
+  "Sign out".
+- **3 wrong passwords = blocked for 15 minutes.** After 3 wrong passwords for
+  the same email, the app refuses to try that email again on that phone or
+  computer for 15 minutes, and points the person to "Forgot password?".
+
+**Be aware of the limits (honest version)**
+
+- The 15-minute block is kept **on that phone or computer**. A skilled attacker
+  could get around it by using another device or clearing the browser.
+- What really stops attackers is **Firebase itself**: its servers notice many
+  wrong passwords for an account and pause sign-in for a while, on every
+  device ("Too many wrong tries" message). This cannot be switched off and
+  costs nothing.
+- We do **not** block an account forever. If we did, anyone who knows the
+  Bishop's email could lock the Bishop out on purpose just by typing wrong
+  passwords. A real person can always use "Forgot password?" to get back in.
+- The best protection is a strong password that is not used on any other
+  website, plus 2-step verification on your Google account (part 8).
+
+**What you need to do (recommended, 3 minutes): make Firebase enforce the rule too**
+
+The app checks passwords, but Firebase can also refuse weak passwords on its
+own servers, so nobody can get around the rule. It is free.
+
+1. Go to the Firebase console → **Authentication** → **Settings** tab →
+   **Password policy**.
+2. Turn the policy **on** and choose **Require enforcement** (not "Notify").
+3. Set **Minimum length** to **8**.
+4. Tick **Require uppercase character**, **Require lowercase character**,
+   **Require numeric character** and **Require special character**.
+5. If you see an option to **force users to update their password when they
+   sign in**, leave it **off**. The app already asks those people to change
+   their password nicely; the Firebase option would simply refuse them.
+6. Press **Save**.
+
+While you are in **Authentication → Settings**, check that **User actions →
+Email enumeration protection** is turned **on** (it usually is). It stops
+strangers from finding out which emails have an account.
+
+No database rules change is needed for this part.
+
+---
+
 ## Files in this repository
 
 | File | What it is |
