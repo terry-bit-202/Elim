@@ -134,7 +134,13 @@ if (!boardTodo.length) {
       const fromOthers = msgs.filter((m) => m.by !== uid);
       if (!fromOthers.length) continue;
       const last = fromOthers[fromOthers.length - 1];
-      const preview = nameOf(last.by) + ': ' + String(last.text || '');
+      const f = last.file || {};
+      const what = last.text
+        ? String(last.text)
+        : f.kind === 'image'
+          ? '📷 Photo'
+          : '📎 ' + String(f.name || 'Document');
+      const preview = nameOf(last.by) + ': ' + what;
       const body =
         fromOthers.length === 1 ? preview : `${fromOthers.length} new messages. Latest from ${preview}`;
       for (const token of phonesOf.get(uid)) {
