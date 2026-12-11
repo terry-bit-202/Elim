@@ -139,7 +139,7 @@ var DEPTS=['Choir & Worship','Ushering & Protocol','Youth','Children','Women','M
 var ROLES={member:'Member',leader:'Department Leader',pastor:'Pastor',commenter:'Reviewer (comments)',senior:'Full access (like Bishop)',reviewer:'Reviewer (approves, sends to Bishop)',bishop:'Bishop'};
 var BOARDS={exec:'Executive Board',rep:'Representative Board'};
 function otherBoard(b){return b==='exec'?'rep':'exec'}
-var S={bmsgs:[],users:[],plans:[],reports:[],appts:[],prayers:[],rosters:[],news:[],joins:[],media:[],social:{},days:[],slots:[],compiled:[],roles:[],me:null,myDoc:null,view:'home'};
+var S={flags:[],blocked:[],bmsgs:[],users:[],plans:[],reports:[],appts:[],prayers:[],rosters:[],news:[],joins:[],media:[],social:{},days:[],slots:[],compiled:[],roles:[],me:null,myDoc:null,view:'home'};
 function save(){}
 var $=function(s){return document.querySelector(s)};
 // Record names put inside buttons: keep only safe letters so a strange name cannot run code.
@@ -177,9 +177,23 @@ function renderLogin(){snowOn();
   '<div class="tabs"><button class="'+(login?'on':'')+'" onclick="loginMode=\'login\';renderLogin()">Sign in</button><button class="'+(!login?'on':'')+'" onclick="loginMode=\'reg\';renderLogin()">Join as member</button></div>'+
   '<div class="card">'+(login?
    '<label>Email</label><input id="le" type="email" autocomplete="username"><label>Password</label><input id="lp" type="password" autocomplete="current-password"><button class="btn gold" style="width:100%" onclick="doLogin()">Sign in</button><p style="text-align:center;margin:12px 0 0"><a href="#" class="meta" onclick="doReset();return false">Forgot password?</a></p>':
-   '<label>Full name</label><input id="rn" autocomplete="name"><label>Email</label><input id="re" type="email" autocomplete="username"><label>Choose a password</label><input id="rp" type="password" autocomplete="new-password" oninput="pwHint(this.value,\'rph\')"><div id="rph">'+pwChecklist('')+'</div><label>Departments you would like to join (optional)</label>'+DEPTS.map(function(d){return '<label class="ck"><input type="checkbox" class="rj" value="'+esc(d)+'">'+esc(d)+'</label>'}).join('')+'<button class="btn gold" style="width:100%" onclick="doReg()">Create my account</button>')+
-  '<p id="lerr" class="meta" style="color:var(--bad);margin:8px 0 0"></p></div></div>';
+   '<label>Full name</label><input id="rn" autocomplete="name"><label>Date of birth</label><input id="rb" type="date" autocomplete="bday" max="'+todayISO()+'" onchange="ageHint()"><div id="rbh" class="meta" style="margin:-4px 0 8px">You must be at least '+MIN_AGE+' years old. We use this only to check your age and do not save it.</div><label>Email</label><input id="re" type="email" autocomplete="username"><label>Choose a password</label><input id="rp" type="password" autocomplete="new-password" oninput="pwHint(this.value,\'rph\')"><div id="rph">'+pwChecklist('')+'</div><label>Departments you would like to join (optional)</label>'+DEPTS.map(function(d){return '<label class="ck"><input type="checkbox" class="rj" value="'+esc(d)+'">'+esc(d)+'</label>'}).join('')+'<label class="ck" id="rgw" style="display:none"><input type="checkbox" id="rg"><span>My parent or guardian agrees to me using this app.</span></label><label class="ck"><input type="checkbox" id="rt"><span>I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms of Use</a> and have read the <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label><button class="btn gold" style="width:100%" onclick="doReg()">Create my account</button>')+
+  '<p id="lerr" class="meta" style="color:var(--bad);margin:8px 0 0"></p>'+(LOGIN_NOTE?'<p class="meta" style="color:var(--ok);margin:8px 0 0">'+esc(LOGIN_NOTE)+'</p>':'')+'</div>'+legalLinks()+'</div>';LOGIN_NOTE='';
 }
+// ---------- privacy policy, terms of use and age rule ----------
+// privacy.html and terms.html are public pages (no sign-in needed), as the app stores require.
+// People must be 13 or older to join; from 13 to 17 a parent or guardian must agree.
+// The date of birth is only checked here and is not saved anywhere.
+var MIN_AGE=13,ADULT_AGE=18;
+function legalLinks(){return '<p class="meta" style="text-align:center;margin:14px 0 0"><a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms of Use</a> · <a href="delete.html" target="_blank" rel="noopener">Delete account</a></p>'}
+function todayISO(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function ageFrom(iso){
+  var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');if(!m)return -1;
+  var t=new Date(),a=t.getFullYear()-(+m[1]);
+  if(t.getMonth()+1<+m[2]||(t.getMonth()+1===+m[2]&&t.getDate()<+m[3]))a--;
+  return a;
+}
+function ageHint(){var a=ageFrom($('#rb').value),w=$('#rgw');if(w)w.style.display=(a>=MIN_AGE&&a<ADULT_AGE)?'':'none'}
 // ---------- strong passwords ----------
 // Every new password needs: 8+ characters, a capital letter, a small letter, a number and a symbol.
 var PW_RULE='Use at least 8 characters with a capital letter, a small letter, a number and a symbol (like ! @ # $ %).';
@@ -227,6 +241,11 @@ function doLogin(){
 function doReg(){
   var n=$('#rn').value.trim(),em=$('#re').value.trim(),pw=$('#rp').value;
   if(n.length<2||!em){$('#lerr').textContent='Enter your name and email.';return}
+  var age=ageFrom($('#rb').value);
+  if(age<0||age>120){$('#lerr').textContent='Enter your date of birth.';return}
+  if(age<MIN_AGE){$('#lerr').textContent='Sorry, you must be at least '+MIN_AGE+' years old to create an account. Please ask a parent or a church leader.';return}
+  if(age<ADULT_AGE&&!$('#rg').checked){$('#lerr').textContent='Because you are under '+ADULT_AGE+', please ask your parent or guardian, then tick the box to say they agree.';return}
+  if(!$('#rt').checked){$('#lerr').textContent='Please tick the box to agree to the Terms of Use and Privacy Policy.';return}
   pwCheck(pw).then(function(ok){
     if(!ok){$('#lerr').textContent='That password is too weak. '+PW_RULE;return}
     PENDING_NAME=n;PENDING_JOIN=[].slice.call(document.querySelectorAll('.rj:checked')).map(function(x){return x.value});FB.createUserWithEmailAndPassword(FB.auth,em,pw).catch(showErr);
@@ -241,7 +260,7 @@ function renderPwPage(must){
   '<label>Current password</label><input id="pc" type="password" autocomplete="current-password"><label>New password</label><input id="pn" type="password" autocomplete="new-password" oninput="pwHint(this.value,\'pnh\')"><div id="pnh">'+pwChecklist('')+'</div><label>Type the new password again</label><input id="pn2" type="password" autocomplete="new-password">'+
   '<button class="btn gold" style="width:100%" onclick="doChangePw()">Save new password</button>'+
   '<p style="text-align:center;margin:12px 0 0">'+(must?'<a href="#" class="meta" onclick="logout();return false">Sign out</a>':'<a href="#" class="meta" onclick="PW_OPEN=false;render();return false">Cancel</a>')+'</p>'+
-  '<p id="lerr" class="meta" style="color:var(--bad);margin:8px 0 0"></p></div></div>';
+  '<p id="lerr" class="meta" style="color:var(--bad);margin:8px 0 0"></p></div>'+(must?'':'<p class="meta" style="text-align:center"><a href="#" style="color:var(--bad)" onclick="PW_OPEN=false;DEL_OPEN=true;render();return false">Delete my account</a></p>')+'</div>';
 }
 function doChangePw(){
   var cur=$('#pc').value,pn=$('#pn').value,pn2=$('#pn2').value,l=$('#lerr'),user=FB.auth.currentUser;
@@ -258,13 +277,54 @@ function doChangePw(){
     });
   }).catch(function(e){l.style.color='';var c=(e&&e.code)||'';l.textContent=(c==='auth/invalid-credential'||c==='auth/wrong-password')?'Your current password is not correct.':errMsg(e)});
 }
+// ---------- delete my account ----------
+// Removes the person's sign-in, profile, prayer requests, appointment requests,
+// department join requests and phone alert code. Department plans, reports,
+// Sunday teams, calendar dates and board messages stay as church records.
+// Needs the rules from SETUP.md part 11 to be published in Firebase.
+var DEL_OPEN=false,DELETING=false,LOGIN_NOTE='',DEL_ERR='';
+function renderDelPage(){
+  var bishop=me().role==='bishop';
+  $('#app').innerHTML='<div class="login"><img src="'+LOGO+'" alt="Elim International Ministries logo" style="width:100%;border-radius:14px;margin-bottom:12px"><div class="card"><h3>Delete my account</h3>'+
+  (bishop?'<p>A Bishop account cannot be deleted here, so the church never loses its Bishop by mistake. First give the Bishop role to someone else on the People page, and ask them to change your role. Then you can delete your account.</p><button class="btn gold" style="width:100%" onclick="DEL_OPEN=false;render()">Go back</button>':
+  '<p>This will permanently delete:</p><ul class="meta"><li>your sign-in and profile</li><li>your prayer requests and appointment requests</li><li>your department join requests</li><li>phone alerts on your devices</li></ul><p class="meta">Department plans, reports, Sunday team lists, calendar dates and board messages are church records and stay, but your name is removed from the app. This cannot be undone.</p>'+
+  '<label>Type your password to confirm</label><input id="dp" type="password" autocomplete="current-password">'+
+  '<label class="ck"><input type="checkbox" id="dc"><span>I understand my account will be deleted for good.</span></label>'+
+  '<button class="btn" style="width:100%;background:var(--bad);color:#fff" onclick="doDeleteAccount()">Delete my account</button>'+
+  '<p style="text-align:center;margin:12px 0 0"><a href="#" class="meta" onclick="DEL_OPEN=false;render();return false">Cancel</a></p>')+
+  '<p id="lerr" class="meta" style="color:var(--bad);margin:8px 0 0">'+esc(DEL_ERR)+'</p></div></div>';DEL_ERR='';
+}
+function doDeleteAccount(){
+  var pw=$('#dp').value,l=$('#lerr'),user=FB.auth.currentUser,uidv=S.me;
+  if(!user||DELETING)return;
+  if(!pw){l.textContent='Type your password to confirm.';return}
+  if(!$('#dc').checked){l.textContent='Tick the box to confirm.';return}
+  DELETING=true;l.style.color='var(--mut)';l.textContent='Deleting...';
+  var db=FB.db;
+  function mine(col){return FB.getDocs(FB.query(FB.collection(db,col),FB.where('by','==',uidv))).then(function(q){return Promise.all(q.docs.map(function(d){return FB.deleteDoc(d.ref)}))})}
+  FB.reauthenticateWithCredential(user,FB.EmailAuthProvider.credential(user.email,pw)).then(function(){
+    // Stop listening first, so the app does not re-create the profile while it is being deleted.
+    if(SELF){try{SELF()}catch(e){}SELF=null}unsubAll();
+    return forgetPush();
+  }).then(function(){return Promise.all(['prayers','appts','joins','flags'].map(mine).concat([FB.deleteDoc(FB.doc(db,'blocks',uidv))]))})
+  .then(function(){return FB.deleteDoc(FB.doc(db,'users',uidv))})
+  .then(function(){try{localStorage.removeItem('elimWeak:'+uidv)}catch(e){}LOGIN_NOTE='Your account has been deleted. God bless you.';DEL_OPEN=false;loginMode='login';return FB.deleteUser(user)})
+  .then(function(){DELETING=false})  // signing out shows the sign-in page with the note
+  .catch(function(e){
+    DELETING=false;LOGIN_NOTE='';DEL_OPEN=true;l.style.color='';var c=(e&&e.code)||'';
+    if(c==='auth/invalid-credential'||c==='auth/wrong-password'){l.textContent='Your password is not correct.';return}
+    DEL_ERR='Your account could not be fully deleted ('+errMsg(e)+'). Please ask the Bishop to remove it.';l.textContent=DEL_ERR;
+    // Start listening again so the app keeps working.
+    if(FB.auth.currentUser&&!SELF){stopSession();startSession(FB.auth.currentUser)}
+  });
+}
 function doReset(){
   var em=$('#le').value.trim();if(!em){$('#lerr').textContent='Type your email above, then tap Forgot password.';return}
   FB.sendPasswordResetEmail(FB.auth,em).then(function(){$('#lerr').style.color='var(--ok)';$('#lerr').textContent='A reset link was sent to your email.'}).catch(showErr);
 }
-function logout(){WELCOMED=false;PW_OPEN=false;var w=document.getElementById('welc');if(w)w.remove();forgetPush().then(function(){FB.signOut(FB.auth)})}
+function logout(){WELCOMED=false;PW_OPEN=false;DEL_OPEN=false;var w=document.getElementById('welc');if(w)w.remove();forgetPush().then(function(){FB.signOut(FB.auth)})}
 function unsubAll(){UNSUBS.forEach(function(f){try{f()}catch(e){}});UNSUBS=[];SRC={}}
-function resetData(){['users','plans','reports','rosters','appts','prayers','news','joins','media','days','slots','compiled','bmsgs'].forEach(function(k){S[k]=[]})}
+function resetData(){['users','plans','reports','rosters','appts','prayers','news','joins','media','days','slots','compiled','bmsgs','flags','blocked'].forEach(function(k){S[k]=[]})}
 function sortC(a){return a.sort(function(x,y){return (x.createdAt||0)-(y.createdAt||0)})}
 function watch(q,key,src){UNSUBS.push(FB.onSnapshot(q,function(snap){
   SRC[key+':'+src]=snap.docs.map(function(d){var o=d.data();o.id=d.id;return o});
@@ -293,6 +353,9 @@ function subscribeAll(u){
   else if(can(u,'viewall'))watch(Q(C(db,'prayers'),W('priv','==',false)),'prayers','pub');
   // Board messages: only what was sent by or to this person's board.
   if(BOARDS[u.board]){watch(Q(C(db,'boardMsgs'),W('from','==',u.board)),'bmsgs','from');watch(Q(C(db,'boardMsgs'),W('to','==',u.board)),'bmsgs','to')}
+  // Reported messages (the Bishop sees all) and the people this person has blocked.
+  if(u.role==='bishop')watch(C(db,'flags'),'flags','all');else watch(Q(C(db,'flags'),W('by','==',S.me)),'flags','mine');
+  UNSUBS.push(FB.onSnapshot(FB.doc(db,'blocks',S.me),function(s){S.blocked=(s.exists()&&s.data().list)||[];refresh()},function(){}));
 }
 function startSession(user){
   S.me=user.uid;S.myDoc=null;S._key='';if(!newsSeen())lsSet('elim_news_seen',String(Date.now()));NEWS_BASE=newsSeen();ALERT_INIT=false;BOARD_BASE=Date.now();BOARD_ALERTED={};setTimeout(registerPush,3000);
@@ -333,10 +396,11 @@ function render(){
   var u=S.me?me():null;if(!u){renderLogin();return}
   if(weakFlag()){renderPwPage(true);return}
   if(PW_OPEN){renderPwPage(false);return}
+  if(DEL_OPEN){renderDelPage();return}
   var nav=navFor(u.role);
   if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];if(WANT_VIEW.split('-')[1])boardTab=WANT_VIEW.split('-')[1];WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   if(!nav.some(function(n){return n[0]===S.view}))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v8</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v9</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
   var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
   if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}
@@ -356,6 +420,7 @@ VIEWS.home=function(u){
     if(can(u,'conf'))tiles.push([S.prayers.filter(function(a){return a.status==='new'}).length,'New prayer requests']);
   }
   if(u.role==='bishop')tiles.push([newJoins(u),'New join requests']);
+  if(u.role==='bishop'&&newFlags()>0)h+='<div class="card" style="border-left:4px solid var(--bad)"><b>⚠️ '+newFlags()+(newFlags()===1?' message was':' messages were')+' reported</b><br><button class="btn sm gold" onclick="go(\'people\')">Check now</button></div>';
   if(BOARDS[u.board]&&newBoardMsgs(u)>0)h+='<div class="card" style="border-left:4px solid var(--gold)"><b>🏛 '+newBoardMsgs(u)+(newBoardMsgs(u)===1?' new board message':' new board messages')+'</b><br><button class="btn sm gold" onclick="go(\'boards\')">Open Boards</button></div>';
   if(u.role==='leader'&&newJoins(u)>0)h+='<div class="card" style="border-left:4px solid var(--gold)"><b>🔔 '+newJoins(u)+(newJoins(u)===1?' new member wants':' new members want')+' to join '+esc(u.dept)+'</b><br><button class="btn sm gold" onclick="go(\'members\')">View and welcome</button></div>';
   if(tiles.length)h+='<div class="grid">'+tiles.map(function(t){return '<div class="stat"><b>'+t[0]+'</b><span>'+t[1]+'</span></div>'}).join('')+'</div>';
@@ -376,7 +441,7 @@ VIEWS.info=function(u){
   '<div class="card"><h3>Our vision</h3><p class="meta">Replace this text with your ministry\'s vision and mission statement.</p></div>'+
   '<div class="card"><h3>Service times</h3><p class="meta">Sunday service: 09:00<br>Midweek prayer: Wednesday 18:00<br>Youth meeting: Friday 17:00<br><i>(Edit these with your real times.)</i></p></div>'+
   '<div class="card"><h3>Departments</h3><p>'+DEPTS.map(function(d){return '<span class="tag" style="margin:0 4px 6px 0">'+esc(d)+'</span>'}).join('')+'</p></div>'+
-  '<div class="card"><h3>Contact</h3><p class="meta">Add phone, email and address here.</p></div>'+'<div class="card"><h3>Follow us</h3>'+socialLinks()+'</div>'+joinCard2(u);
+  '<div class="card"><h3>Contact</h3><p class="meta">Add phone, email and address here.</p></div>'+'<div class="card"><h3>Follow us</h3>'+socialLinks()+'</div>'+joinCard2(u)+blockedCard()+'<div class="card"><h3>My account</h3><p class="meta">You can delete your account at any time.</p><button class="btn sm ghost" style="color:var(--bad)" onclick="DEL_OPEN=true;render()">Delete my account</button></div>'+legalLinks();
 };
 function myJoins(){return S.joins.filter(function(j){return j.by===S.me})}
 function newJoins(u){return S.joins.filter(function(j){return j.status==='new'&&(u.role==='bishop'||j.dept===u.dept)}).length}
@@ -1085,7 +1150,7 @@ VIEWS.bible=function(u){
   return h;
 };
 VIEWS.people=function(){
-  var h='<h2>People &amp; roles</h2><p class="meta">Assign roles so each person sees the right tools.</p>';
+  var h=flagsCard()+'<h2>People &amp; roles</h2><p class="meta">Assign roles so each person sees the right tools.</p>';
   h+=S.users.map(function(x){return '<div class="card"><b>'+esc(x.name)+'</b><div class="row"><div><label>Role</label><select onchange="setRole(\''+sid(x.id)+'\',this.value)">'+Object.keys(ROLES).map(function(r){return '<option value="'+r+'"'+(x.role===r?' selected':'')+'>'+ROLES[r]+'</option>'}).join('')+'</select></div><div><label>Department</label><select onchange="setDept(\''+sid(x.id)+'\',this.value)"><option value="">-</option>'+DEPTS.map(function(d){return '<option'+(x.dept===d?' selected':'')+'>'+esc(d)+'</option>'}).join('')+'</select></div></div>'+boardSelect(x)+(x.role==='bishop'||x.role==='senior'?'':'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.conf?' checked':'')+' onchange="setConf(\''+sid(x.id)+'\',this.checked)">Can see confidential pastoral items (appointments, private prayers)</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.book||x.conf?' checked':'')+(x.conf?' disabled':'')+' onchange="setBook(\''+sid(x.id)+'\',this.checked)">Members can book appointments with this person</label>')+'</div>'}).join('');
   h+=backupCard();
   return h;
@@ -1113,9 +1178,10 @@ VIEWS.boards=function(u){
   var h='<h2>'+BOARDS[mine]+'</h2><p class="meta">Members: '+boardMembers(mine)+'</p>'+
   '<div class="tabs"><button class="'+(boardTab==='in'?'on':'')+'" onclick="boardTab=\'in\';render()">Our board'+(tIn?' ('+tIn+')':'')+'</button><button class="'+(boardTab==='out'?'on':'')+'" onclick="boardTab=\'out\';render()">With '+BOARDS[other]+(tOut?' ('+tOut+')':'')+'</button></div>';
   h+='<p class="meta">'+(boardTab==='in'?'Only members of the '+BOARDS[mine]+' can see these messages.':'Members of both boards can see these messages. '+BOARDS[other]+' members: '+boardMembers(other)+'.')+'</p>';
-  var list=boardThread(u,boardTab);
+  var all=boardThread(u,boardTab),list=all.filter(function(m){return !isBlocked(m.by)}),hid=all.length-list.length;
+  if(hid)h+='<p class="meta">'+hid+(hid===1?' message is':' messages are')+' hidden because you blocked the sender. You can unblock people on the About page.</p>';
   h+=list.length?'<div class="chat">'+list.map(function(m){var own=m.by===S.me;
-    return '<div class="msg'+(own?' own':'')+'"><div class="mh"><b>'+esc(nameOf(m.by))+'</b>'+(boardTab==='out'?' · '+BOARDS[m.from]:'')+' · '+new Date(m.createdAt||0).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</div>'+(m.text?'<div class="mt">'+esc(m.text)+'</div>':'')+boardAttHtml(m)+((own||can(u,'admin'))?'<button class="link" onclick="delBoardMsg(\''+sid(m.id)+'\')">Delete</button>':'')+'</div>'}).join('')+'</div>':empty('No messages yet. Write the first one below.');
+    return '<div class="msg'+(own?' own':'')+'"><div class="mh"><b>'+esc(nameOf(m.by))+'</b>'+(boardTab==='out'?' · '+BOARDS[m.from]:'')+' · '+new Date(m.createdAt||0).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</div>'+(m.text?'<div class="mt">'+esc(m.text)+'</div>':'')+boardAttHtml(m)+((own||can(u,'admin'))?'<button class="link" onclick="delBoardMsg(\''+sid(m.id)+'\')">Delete</button>':'')+(own?'':' <button class="link" onclick="reportMsg(\''+sid(m.id)+'\')">Report</button> <button class="link" onclick="blockUser(\''+sid(m.by)+'\')">Block</button>')+'</div>'}).join('')+'</div>':empty('No messages yet. Write the first one below.');
   h+='<div class="card"><label>'+(boardTab==='in'?'Message to your board':'Message to the '+BOARDS[other])+'</label><textarea id="bm_t" rows="3" maxlength="2000" placeholder="Write a message..."></textarea>'+
   '<div class="row" style="margin:4px 0 8px"><div><label class="btn sm ghost" style="display:block;text-align:center;cursor:pointer">📷 Photo<input type="file" accept="image/*" style="display:none" onchange="pickBoardFile(this,\'image\')"></label></div><div><label class="btn sm ghost" style="display:block;text-align:center;cursor:pointer">📎 Document<input type="file" accept="'+BDOC_ACCEPT+'" style="display:none" onchange="pickBoardFile(this,\'doc\')"></label></div></div>'+
   '<div id="bm_f" class="meta">'+boardFileNote()+'</div>'+
@@ -1202,6 +1268,43 @@ function delBoardMsg(id){
   b.delete(FB.doc(FB.db,'boardMsgs',id));
   if(m&&m.file&&m.file.id)b.delete(FB.doc(FB.db,'boardFiles',sid(m.file.id)));
   put(b.commit());
+}
+// ---------- report and block (required by Google Play and the App Store) ----------
+// Anyone can report a board message; the Bishop sees reports on Home and the People page
+// and can delete the message. Blocking hides that person's messages from you on every device.
+function isBlocked(id){return (S.blocked||[]).indexOf(id)>=0}
+function newFlags(){return S.flags.filter(function(f){return f.status==='new'}).length}
+function reportMsg(id){
+  var m=S.bmsgs.find(function(x){return x.id===id});if(!m)return;
+  if(S.flags.some(function(f){return f.msg===id&&f.by===S.me})){alert2('You already reported this message.');return}
+  var why=prompt('Why are you reporting this message? The Bishop will check it.','');if(why===null)return;
+  var f={by:S.me,msg:id,who:m.by,text:boardPreview(m).slice(0,300),why:String(why).trim().slice(0,500),status:'new',createdAt:Date.now()};
+  if(m.file&&m.file.id)f.file=sid(m.file.id);
+  put(FB.setDoc(FB.doc(FB.db,'flags',newId('flags')),f),'Thank you. The Bishop will check this message.');
+}
+function saveBlocks(l){return FB.setDoc(FB.doc(FB.db,'blocks',S.me),{list:l})}
+function blockUser(id){
+  if(id===S.me||isBlocked(id))return;
+  if(!confirm('Block '+nameOf(id)+'? You will no longer see their board messages. You can unblock them on the About page.'))return;
+  put(saveBlocks((S.blocked||[]).concat([id]).slice(-500)),'Blocked. Their messages are now hidden.');
+}
+function unblockUser(id){put(saveBlocks((S.blocked||[]).filter(function(x){return x!==id})),'Unblocked.')}
+function blockedCard(){
+  if(!(S.blocked||[]).length)return '';
+  return '<div class="card"><h3>People I blocked</h3>'+S.blocked.map(function(id){return '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0"><span>'+esc(nameOf(id))+'</span><button class="btn sm ghost" onclick="unblockUser(\''+sid(id)+'\')">Unblock</button></div>'}).join('')+'</div>';
+}
+function flagsCard(){
+  var l=S.flags.filter(function(f){return f.status==='new'});if(!l.length)return '';
+  return '<h2>Reported messages</h2>'+l.map(function(f){return '<div class="card" style="border-left:4px solid var(--bad)"><div class="meta">'+esc(nameOf(f.by))+' reported a message from <b>'+esc(nameOf(f.who))+'</b> · '+new Date(f.createdAt||0).toLocaleDateString()+'</div><p>"'+esc(f.text)+'"</p>'+(f.why?'<p class="meta">Reason: '+esc(f.why)+'</p>':'')+
+    '<button class="btn sm" style="background:var(--bad);color:#fff" onclick="flagDelete(\''+sid(f.id)+'\')">Delete the message</button> <button class="btn sm ghost" onclick="flagDone(\''+sid(f.id)+'\')">Keep it, close report</button></div>'}).join('');
+}
+function flagDone(id){put(FB.updateDoc(FB.doc(FB.db,'flags',id),{status:'done'}),'Report closed.')}
+function flagDelete(id){
+  var f=S.flags.find(function(x){return x.id===id});if(!f)return;
+  if(!confirm('Delete this message for everyone?'))return;
+  var b=FB.writeBatch(FB.db);b.delete(FB.doc(FB.db,'boardMsgs',sid(f.msg)));if(f.file)b.delete(FB.doc(FB.db,'boardFiles',sid(f.file)));
+  b.update(FB.doc(FB.db,'flags',id),{status:'done'});
+  put(b.commit(),'Message deleted and report closed.');
 }
 function boardPreview(m){var t=String(m.text||'');if(t)return t;var f=m.file||{};return f.kind==='image'?'📷 Photo':'📎 '+String(f.name||'Document')}
 // ---------- announcement alerts ----------

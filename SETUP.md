@@ -390,11 +390,44 @@ No database rules change is needed for this part.
 
 ---
 
+## 11. Privacy Policy, Terms of Use, age rule, account deletion, report and block
+
+These are the things Google Play and the Apple App Store check inside the app.
+
+**Public pages** (anyone can open them without signing in; the stores ask for these web addresses):
+
+- Privacy Policy: `privacy.html` (today: https://terry-bit-202.github.io/Elim/privacy.html)
+- Terms of Use: `terms.html` (today: https://terry-bit-202.github.io/Elim/terms.html)
+- Delete your account: `delete.html` (today: https://terry-bit-202.github.io/Elim/delete.html). Google Play asks for this one in its "Data safety" form.
+
+When the church gets its own web address, the pages move with it (for example `https://yourdomain/privacy.html`).
+
+**Joining:** people enter their date of birth and tick that they agree to the Terms. Under 13 cannot join. 13 to 17 must tick that a parent or guardian agrees. The date of birth is only checked, **not saved**.
+
+**Delete my account:** on the Ministry (About) page, or under the 🔑 button. It asks for the password, then deletes the sign-in, profile, prayer and appointment requests, join requests, reports, blocked list and phone alerts. Plans, reports, Sunday teams, calendar dates and board messages stay as church records. A Bishop cannot delete their own account (so the church never loses its Bishop by mistake).
+
+**Report and block:** every board message from someone else has **Report** and **Block** under it. Reports show to the Bishop on Home ("⚠️ message was reported") and at the top of the People page, with "Delete the message" or "Keep it, close report". The Terms promise reports are checked within about 24 hours, so please look when you see the alert.
+
+### Step A – publish the new rules (needed)
+
+1. Open https://console.firebase.google.com, project **elim-app-224f8**, then **Firestore Database > Rules**.
+2. Replace everything with the contents of `firestore.rules` from this repository and click **Publish**.
+
+Until you do this, "Delete my account" and "Report" will show an error.
+
+### Step B – things only you can do for the stores
+
+- **Church email address:** both stores require a contact email. Send it to Claude so it can be added to the pages, and use it in the store listings.
+- **Google Play:** create a developer account ($25 one time). Fill in the "Data safety" form (Claude can give you the answers), the content rating form, and the target audience (13 and over). Add the Privacy Policy and Delete-account links.
+- **Apple App Store:** developer account ($99 a year). Fill in "App Privacy" and the age rating. Apple sometimes refuses apps that are only a website inside a phone app, so plan Google Play first.
+- When the stores ask for a test account for their reviewers, create a normal member account for them (and put it on a board if you want them to see Report and Block).
+
 ## Files in this repository
 
 | File | What it is |
 | --- | --- |
 | `index.html` | The whole app |
+| `privacy.html`, `terms.html`, `delete.html` | Public Privacy Policy, Terms of Use and delete-your-account pages (see part 11) |
 | `firestore.rules` | Database security rules (see step 1) |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png`, `apple-touch-icon.png` | Let people install the app on their phone and show alerts |
 | `.github/workflows/announce.yml`, `tools/` | The free GitHub job that sends announcement and board message alerts (see part 5) |

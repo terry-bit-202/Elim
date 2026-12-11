@@ -1,5 +1,8 @@
 {
+ "id": "./",
  "name": "Elim International Ministries",
+ "lang": "en",
+ "categories": ["lifestyle", "social"],
  "short_name": "Elim",
  "description": "Member and leadership app for Elim International Ministries",
  "start_url": "./",

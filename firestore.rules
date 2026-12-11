@@ -83,7 +83,9 @@ service cloud.firestore {
         && newData().dept is string
         && newData().role in ['member', 'leader', 'pastor', 'commenter', 'reviewer', 'senior', 'bishop']
         && newData().get('board', '') in ['', 'exec', 'rep'];
-      allow delete: if isBishop();
+      // People may delete their own profile ("Delete my account"), except the Bishop.
+      allow delete: if (isBishop() && userId != uid())
+        || (signedIn() && userId == uid() && oldData().role != 'bishop');
     }
 
     // ---------- action plans, reports, Sunday teams ----------
@@ -166,7 +168,7 @@ service cloud.firestore {
         && onlyChanges(['status', 'reply'])
         && newData().status in ['confirmed', 'declined']
         && shortText(newData().reply, 2000);
-      allow delete: if isFinal();
+      allow delete: if isFinal() || (signedIn() && isMine());
     }
 
     // ---------- prayer requests ----------
@@ -180,7 +182,7 @@ service cloud.firestore {
         && newData().status == 'new'
         && newData().createdAt is number;
       allow update: if canConf() && onlyChanges(['status']) && newData().status == 'prayed';
-      allow delete: if isBishop();
+      allow delete: if isBishop() || (signedIn() && isMine());
     }
 
     // ---------- join-a-department requests ----------
@@ -195,7 +197,7 @@ service cloud.firestore {
         && newData().createdAt is number;
       allow update: if (isBishop() || (isLeader() && oldData().dept == me().dept))
         && onlyChanges(['status']) && newData().status == 'welcomed';
-      allow delete: if isBishop();
+      allow delete: if isBishop() || (signedIn() && isMine());
     }
 
     // ---------- announcements ----------
@@ -314,6 +316,31 @@ service cloud.firestore {
         && newData().data.matches('^data:' + newData().type + ';base64,[A-Za-z0-9+/=]+$')
         && newData().createdAt is number;
       allow delete: if (signedIn() && isMine()) || isBishop();
+    }
+
+    // ---------- reported board messages ----------
+    // Anyone can report a message; only the Bishop (and the person who reported) can see reports.
+    match /flags/{id} {
+      allow read: if isBishop() || (signedIn() && isMine());
+      allow create: if hasProfile() && createdByMe() && safeId(id)
+        && newData().keys().hasOnly(['by', 'msg', 'who', 'text', 'why', 'file', 'status', 'createdAt'])
+        && newData().msg is string && safeId(newData().msg)
+        && newData().who is string
+        && shortText(newData().text, 300)
+        && shortText(newData().why, 500)
+        && (newData().get('file', null) == null || (newData().file is string && safeId(newData().file)))
+        && newData().status == 'new'
+        && newData().createdAt is number;
+      allow update: if isBishop() && onlyChanges(['status']) && newData().status == 'done';
+      allow delete: if isBishop() || (signedIn() && isMine());
+    }
+
+    // ---------- people each person has blocked ----------
+    match /blocks/{userId} {
+      allow read, delete: if signedIn() && userId == uid();
+      allow create, update: if signedIn() && userId == uid()
+        && newData().keys().hasOnly(['list'])
+        && newData().list is list && newData().list.size() <= 500;
     }
 
     // Anything not listed above is closed.
