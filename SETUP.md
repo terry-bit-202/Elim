@@ -390,27 +390,44 @@ No database rules change is needed for this part.
 
 ---
 
-## 11. Privacy Policy, Terms of Use and age rule
+## 11. Privacy Policy, Terms of Use, age rule, account deletion, report and block
 
-The app now has two public pages that anyone can open without signing in:
+These are the things Google Play and the Apple App Store check inside the app.
+
+**Public pages** (anyone can open them without signing in; the stores ask for these web addresses):
 
 - Privacy Policy: `privacy.html` (today: https://terry-bit-202.github.io/Elim/privacy.html)
 - Terms of Use: `terms.html` (today: https://terry-bit-202.github.io/Elim/terms.html)
+- Delete your account: `delete.html` (today: https://terry-bit-202.github.io/Elim/delete.html). Google Play asks for this one in its "Data safety" form.
 
-Google Play and the Apple App Store ask for the Privacy Policy web address when you add the app. When the church gets its own web address, the pages move with it (for example `https://yourdomain/privacy.html`).
+When the church gets its own web address, the pages move with it (for example `https://yourdomain/privacy.html`).
 
-When someone joins, they must now enter their date of birth and tick a box agreeing to the Terms and Privacy Policy. People under 13 cannot join. People aged 13 to 17 must also tick a box saying a parent or guardian agrees. The date of birth is only checked on the phone and is **not saved**.
+**Joining:** people enter their date of birth and tick that they agree to the Terms. Under 13 cannot join. 13 to 17 must tick that a parent or guardian agrees. The date of birth is only checked, **not saved**.
 
-Nothing to do in Firebase for this part: the database rules did not change.
+**Delete my account:** on the Ministry (About) page, or under the 🔑 button. It asks for the password, then deletes the sign-in, profile, prayer and appointment requests, join requests, reports, blocked list and phone alerts. Plans, reports, Sunday teams, calendar dates and board messages stay as church records. A Bishop cannot delete their own account (so the church never loses its Bishop by mistake).
 
-To change the wording of either page, edit `privacy.html` or `terms.html` and change the "Last updated" date at the top.
+**Report and block:** every board message from someone else has **Report** and **Block** under it. Reports show to the Bishop on Home ("⚠️ message was reported") and at the top of the People page, with "Delete the message" or "Keep it, close report". The Terms promise reports are checked within about 24 hours, so please look when you see the alert.
+
+### Step A – publish the new rules (needed)
+
+1. Open https://console.firebase.google.com, project **elim-app-224f8**, then **Firestore Database > Rules**.
+2. Replace everything with the contents of `firestore.rules` from this repository and click **Publish**.
+
+Until you do this, "Delete my account" and "Report" will show an error.
+
+### Step B – things only you can do for the stores
+
+- **Church email address:** both stores require a contact email. Send it to Claude so it can be added to the pages, and use it in the store listings.
+- **Google Play:** create a developer account ($25 one time). Fill in the "Data safety" form (Claude can give you the answers), the content rating form, and the target audience (13 and over). Add the Privacy Policy and Delete-account links.
+- **Apple App Store:** developer account ($99 a year). Fill in "App Privacy" and the age rating. Apple sometimes refuses apps that are only a website inside a phone app, so plan Google Play first.
+- When the stores ask for a test account for their reviewers, create a normal member account for them (and put it on a board if you want them to see Report and Block).
 
 ## Files in this repository
 
 | File | What it is |
 | --- | --- |
 | `index.html` | The whole app |
-| `privacy.html`, `terms.html` | Public Privacy Policy and Terms of Use pages (see part 11) |
+| `privacy.html`, `terms.html`, `delete.html` | Public Privacy Policy, Terms of Use and delete-your-account pages (see part 11) |
 | `firestore.rules` | Database security rules (see step 1) |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png`, `apple-touch-icon.png` | Let people install the app on their phone and show alerts |
 | `.github/workflows/announce.yml`, `tools/` | The free GitHub job that sends announcement and board message alerts (see part 5) |
