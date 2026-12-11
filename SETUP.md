@@ -390,11 +390,27 @@ No database rules change is needed for this part.
 
 ---
 
+## 11. Privacy Policy, Terms of Use and age rule
+
+The app now has two public pages that anyone can open without signing in:
+
+- Privacy Policy: `privacy.html` (today: https://terry-bit-202.github.io/Elim/privacy.html)
+- Terms of Use: `terms.html` (today: https://terry-bit-202.github.io/Elim/terms.html)
+
+Google Play and the Apple App Store ask for the Privacy Policy web address when you add the app. When the church gets its own web address, the pages move with it (for example `https://yourdomain/privacy.html`).
+
+When someone joins, they must now enter their date of birth and tick a box agreeing to the Terms and Privacy Policy. People under 13 cannot join. People aged 13 to 17 must also tick a box saying a parent or guardian agrees. The date of birth is only checked on the phone and is **not saved**.
+
+Nothing to do in Firebase for this part: the database rules did not change.
+
+To change the wording of either page, edit `privacy.html` or `terms.html` and change the "Last updated" date at the top.
+
 ## Files in this repository
 
 | File | What it is |
 | --- | --- |
 | `index.html` | The whole app |
+| `privacy.html`, `terms.html` | Public Privacy Policy and Terms of Use pages (see part 11) |
 | `firestore.rules` | Database security rules (see step 1) |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png`, `apple-touch-icon.png` | Let people install the app on their phone and show alerts |
 | `.github/workflows/announce.yml`, `tools/` | The free GitHub job that sends announcement and board message alerts (see part 5) |
