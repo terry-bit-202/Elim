@@ -32,6 +32,20 @@ nav button.on{color:var(--navy);border-top-color:var(--gold);font-weight:600}
 h2{font-size:22px;margin:6px 0 12px;color:var(--navy)}
 h3{font-size:16px;margin:0 0 6px;color:var(--navy)}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.vm{border:0;border-radius:14px;overflow:hidden;padding:0;box-shadow:0 2px 10px rgba(20,33,61,.08)}
+.vm-top{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:18px 16px;text-align:center}
+.vm-top .k{display:inline-block;font:600 11px system-ui;letter-spacing:.18em;color:var(--gold);text-transform:uppercase;margin-bottom:8px}
+.vm-top p{margin:0;font-size:17px;line-height:1.5;font-style:italic;color:#f3f0e8}
+.vm-body{padding:14px 16px 6px;background:#fff}
+.vm-body .k{display:block;font:600 11px system-ui;letter-spacing:.18em;color:var(--gold);text-transform:uppercase;margin:2px 0 10px;text-align:center}
+.vm-m{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.vm-m .n{flex:0 0 32px;height:32px;border-radius:50%;background:var(--gold);color:var(--navy);display:grid;place-items:center;font:700 15px system-ui}
+.vm-m h4{margin:4px 0 4px;color:var(--navy);font-size:15px}
+.vm-m p{margin:0 0 6px;font-size:14px;line-height:1.55;color:var(--ink)}
+.vm-m .ref{font:600 12px system-ui;color:var(--gold)}
+.vm-home{border-left:4px solid var(--gold)}
+.vm-home .k{font:600 11px system-ui;letter-spacing:.18em;color:var(--gold);text-transform:uppercase}
+.vm-home p{margin:6px 0 0;font-style:italic;color:#40485c;line-height:1.5}
 .hero{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border-radius:14px;padding:20px;margin-bottom:14px}
 .hero h2{color:#fff;margin:0 0 6px}.hero p{margin:0;color:#dbe0ee}
 .verse{font-style:italic;border-left:3px solid var(--gold);padding-left:12px;color:#40485c;margin:0}
@@ -409,8 +423,21 @@ function render(){
 
 // ---------- views ----------
 var VIEWS={};
+var VISION='Inspiring people to be who God created them to be. Helping them to find their place, develop their faith, and live their potential.';
+var MISSIONS=[
+ ['Evangelism','We are committed to publicly preaching the Gospel, sharing the message and teachings of Jesus Christ, following the laws of the country and the regulations of the cities.','Matthew 5:15-16'],
+ ['The Restoration','Restoration is the act or process of returning something to its earlier good condition. To this end, we will preach so the world may again experience revival moments like those that happened in ancient days, and which still exist today for those who are spiritually awake. We will pray and preach so that zeal to seek God, fellowship with the Holy Spirit and obedience to Jesus Christ are restored.','Psalm 51:12'],
+ ['Personal Development','Personal development is looking inward and focusing on ways to better yourself. We will support the daily progress of each of our members by helping them grow in self-awareness and self-esteem, increase their skills and fulfil their aspirations. Personal development covers these main areas: mental, social, spiritual, emotional and physical.','2 Thessalonians 3:18']
+];
+function visionMissionCard(){
+  return '<div class="card vm"><div class="vm-top"><span class="k">Our Vision</span><p>“'+VISION+'”</p></div><div class="vm-body"><span class="k">Our Mission</span>'+
+  MISSIONS.map(function(m,i){return '<div class="vm-m"><div class="n">'+(i+1)+'</div><div><h4>'+m[0]+'</h4><p>'+m[1]+'</p><span class="ref">📖 '+m[2]+'</span></div></div>'}).join('')+'</div></div>';
+}
+function visionHomeCard(){
+  return '<div class="card vm-home"><span class="k">Our Vision</span><p>“'+VISION+'”</p><button class="btn sm ghost" onclick="go(\'info\')">Read our mission</button></div>';
+}
 VIEWS.home=function(u){
-  var h='<div class="hero"><h2>Welcome, '+esc(u.name.split(' ')[0])+'</h2><p>Grow in faith, serve with joy, stay connected.</p></div>'+xmasCard()+votdCard();
+  var h='<div class="hero"><h2>Welcome, '+esc(u.name.split(' ')[0])+'</h2><p>Grow in faith, serve with joy, stay connected.</p></div>'+xmasCard()+visionHomeCard()+votdCard();
   var tiles=[];
   if(can(u,'read')){
     tiles.push([S.compiled.filter(function(c){return c.status==='sent'}).length,'Monthly packs awaiting final approval'],[S.plans.filter(function(p){return p.status==='submitted'}).length,'Plans to review'],[S.reports.filter(function(p){return p.status==='submitted'}).length,'Reports to review'],[S.rosters.filter(function(p){return p.status==='submitted'}).length,'Sunday teams to review']);
@@ -438,7 +465,7 @@ VIEWS.home=function(u){
 };
 VIEWS.info=function(u){
   return '<h2>About the ministry</h2><div class="card"><h3>Elim International Ministries</h3><p>A family of believers united to worship God, grow in the Word, serve one another and reach our communities with the love of Christ.</p></div>'+
-  '<div class="card"><h3>Our vision</h3><p class="meta">Replace this text with your ministry\'s vision and mission statement.</p></div>'+
+  visionMissionCard()+
   '<div class="card"><h3>Service times</h3><p class="meta">Sunday service: 09:00<br>Midweek prayer: Wednesday 18:00<br>Youth meeting: Friday 17:00<br><i>(Edit these with your real times.)</i></p></div>'+
   '<div class="card"><h3>Departments</h3><p>'+DEPTS.map(function(d){return '<span class="tag" style="margin:0 4px 6px 0">'+esc(d)+'</span>'}).join('')+'</p></div>'+
   '<div class="card"><h3>Contact</h3><p class="meta">Add phone, email and address here.</p></div>'+'<div class="card"><h3>Follow us</h3>'+socialLinks()+'</div>'+joinCard2(u)+blockedCard()+'<div class="card"><h3>My account</h3><p class="meta">You can delete your account at any time.</p><button class="btn sm ghost" style="color:var(--bad)" onclick="DEL_OPEN=true;render()">Delete my account</button></div>'+legalLinks();
