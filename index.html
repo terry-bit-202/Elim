@@ -158,7 +158,7 @@ function deptName(d){return (d&&OLD_DEPTS[d])||d}
 var ROLES={member:'Member',leader:'Department Leader',pastor:'Pastor',commenter:'Reviewer (comments)',senior:'Full access (like Bishop)',reviewer:'Reviewer (approves, sends to Bishop)',bishop:'Bishop'};
 var BOARDS={exec:'Executive Board',rep:'Representative Board'};
 function otherBoard(b){return b==='exec'?'rep':'exec'}
-var S={flags:[],blocked:[],bmsgs:[],users:[],plans:[],reports:[],appts:[],prayers:[],rosters:[],news:[],joins:[],media:[],social:{},days:[],slots:[],compiled:[],roles:[],me:null,myDoc:null,view:'home'};
+var S={profs:[],myProf:undefined,flags:[],blocked:[],bmsgs:[],users:[],plans:[],reports:[],appts:[],prayers:[],rosters:[],news:[],joins:[],media:[],social:{},days:[],slots:[],compiled:[],roles:[],me:null,myDoc:null,view:'home'};
 function save(){}
 var $=function(s){return document.querySelector(s)};
 // Record names put inside buttons: keep only safe letters so a strange name cannot run code.
@@ -296,6 +296,94 @@ function doChangePw(){
     });
   }).catch(function(e){l.style.color='';var c=(e&&e.code)||'';l.textContent=(c==='auth/invalid-credential'||c==='auth/wrong-password')?'Your current password is not correct.':errMsg(e)});
 }
+// ---------- member information form ----------
+// Everyone fills this in once, the first time they sign in (and people who
+// joined before it existed, the next time they open the app). The questions
+// follow the church's "Contact Information" Google Form. Answers are saved in
+// profiles/{person}, which only that person, the Bishop and "Full access"
+// people can read. Needs the rules from SETUP.md part 12.
+var MARITAL=[['single','Ingaragu / Single'],['married','Ndubatse / Married'],['separated','Natandukanye n\'uwo twashakanye / Separated'],['widowed','Ndi umupfakazi / Widowed']];
+var INFO_OPEN=false,INFO_SAVING=false,PROF_UNSUB=null;
+function maritalName(k){var m=MARITAL.find(function(x){return x[0]===k});return m?m[1].split(' / ').pop():''}
+function infoRadio(name,val,opts){return opts.map(function(o){return '<label class="ck"><input type="radio" name="'+name+'" value="'+o[0]+'"'+(val===o[0]?' checked':'')+' onchange="infoToggle()"><span>'+esc(o[1])+'</span></label>'}).join('')}
+function renderInfoPage(must){
+  var p=(S.myProf&&typeof S.myProf==='object')?S.myProf:{},u=me()||{},user=FB.auth.currentUser;
+  $('#app').innerHTML='<div class="login"><img src="'+LOGO+'" alt="Elim International Ministries logo" style="width:100%;border-radius:14px;margin-bottom:12px"><div class="card"><h3>'+(must?'Welcome! Please tell us about you':'My member information')+'</h3>'+
+  '<p class="meta">Murakaza neza! Please fill in this form so the church can get to know you and keep your full contact details. Only the Bishop and church leaders with full access can see your answers.'+(must?' You only need to do this once.':'')+'</p>'+
+  '<p class="meta">Questions with <b style="color:var(--bad)">*</b> must be answered.</p>'+
+  '<label>Amazina / Full name <b style="color:var(--bad)">*</b></label><input id="mi_n" autocomplete="name" maxlength="100" value="'+esc(p.name||u.name||'')+'">'+
+  '<label>Irangamimerere / Marital status <b style="color:var(--bad)">*</b></label>'+infoRadio('mi_m',p.marital||'',MARITAL)+
+  '<div id="mi_sw"><label>Niba wubatse, andika amazina y\'uwo mwashakanye / If you are married, write the name of your partner</label><input id="mi_s" maxlength="100" value="'+esc(p.spouse||'')+'"></div>'+
+  '<label>Email <b style="color:var(--bad)">*</b></label><input id="mi_e" type="email" autocomplete="email" maxlength="200" value="'+esc(p.email||(user&&user.email)||'')+'">'+
+  '<label>Aho utuye / Address <b style="color:var(--bad)">*</b></label><input id="mi_a" autocomplete="street-address" maxlength="300" value="'+esc(p.address||'')+'">'+
+  '<label>Telephone yanyu / Phone number <b style="color:var(--bad)">*</b></label><input id="mi_p" type="tel" autocomplete="tel" maxlength="40" value="'+esc(p.phone||'')+'">'+
+  '<label>Warabatijwe mu mazi menshi? / Were you baptized by immersion (in deep water)? <b style="color:var(--bad)">*</b></label>'+infoRadio('mi_b',p.baptized||'',[['yes','Yego / Yes'],['no','Oya / No']])+
+  '<div id="mi_bw"><label>Wabatirijwe muri irihe Torero? / In which church were you baptized? <b style="color:var(--bad)">*</b></label><input id="mi_bc" maxlength="150" value="'+esc(p.bapChurch||'')+'">'+
+  '<label>Wabatijwe ryari? / When were you baptized? <b style="color:var(--bad)">*</b></label><input id="mi_bd" type="date" max="'+todayISO()+'" value="'+esc(p.bapDate||'')+'"></div>'+
+  '<label>Ikibazo cyangwa igitekerezo / Question or comment</label><textarea id="mi_c" maxlength="1000" rows="3">'+esc(p.comment||'')+'</textarea>'+
+  '<button class="btn gold" style="width:100%" onclick="saveInfo()">'+(must?'Save and continue':'Save')+'</button>'+
+  '<p id="lerr" class="meta" style="color:var(--bad);margin:8px 0 0"></p>'+
+  '<p style="text-align:center;margin:12px 0 0">'+(must?'<a href="#" class="meta" onclick="logout();return false">Sign out</a>':'<a href="#" class="meta" onclick="INFO_OPEN=false;render();return false">Cancel</a>')+'</p></div>'+legalLinks()+'</div>';
+  infoToggle();
+}
+function radioVal(n){var r=document.querySelector('input[name="'+n+'"]:checked');return r?r.value:''}
+// Show the partner's name only for married people, and the baptism questions only for those baptized.
+function infoToggle(){var s=$('#mi_sw'),b=$('#mi_bw');if(s)s.style.display=radioVal('mi_m')==='married'?'':'none';if(b)b.style.display=radioVal('mi_b')==='yes'?'':'none'}
+function saveInfo(){
+  if(INFO_SAVING)return;
+  var l=$('#lerr'),v=function(id){return $('#'+id).value.trim()};
+  var d={name:v('mi_n'),marital:radioVal('mi_m'),spouse:'',email:v('mi_e'),address:v('mi_a'),phone:v('mi_p'),baptized:radioVal('mi_b'),bapChurch:'',bapDate:'',comment:v('mi_c'),updatedAt:Date.now()};
+  if(d.marital==='married')d.spouse=v('mi_s');
+  if(d.baptized==='yes'){d.bapChurch=v('mi_bc');d.bapDate=v('mi_bd')}
+  var miss=d.name.length<2?'your full name':!d.marital?'your marital status':!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)?'a correct email address':!d.address?'your address':(d.phone.replace(/\D/g,'').length<7)?'a correct phone number':!d.baptized?'whether you were baptized':(d.baptized==='yes'&&!d.bapChurch)?'the church where you were baptized':(d.baptized==='yes'&&!/^\d{4}-\d{2}-\d{2}$/.test(d.bapDate))?'the date you were baptized':'';
+  if(miss){l.textContent='Please enter '+miss+'.';return}
+  if(d.bapDate&&d.bapDate>todayISO()){l.textContent='The baptism date cannot be in the future.';return}
+  var p=S.myProf&&typeof S.myProf==='object'?S.myProf:null;if(p&&p.createdAt)d.createdAt=p.createdAt;else d.createdAt=d.updatedAt;
+  INFO_SAVING=true;l.style.color='var(--mut)';l.textContent='Saving...';
+  FB.setDoc(FB.doc(FB.db,'profiles',S.me),d).then(function(){INFO_SAVING=false;S.myProf=d;INFO_OPEN=false;flash('Thank you! Your information was saved.');render()})
+  .catch(function(e){INFO_SAVING=false;l.style.color='';l.textContent=errMsg(e)});
+}
+// Listens to this person's own form, to know whether it was filled in.
+// undefined = still checking, null = not filled in yet, 'err' = could not check
+// (for example the new rules are not published yet), so the app is not blocked.
+function watchMyProf(uidv){
+  if(PROF_UNSUB){try{PROF_UNSUB()}catch(e){}}
+  S.myProf=undefined;
+  PROF_UNSUB=FB.onSnapshot(FB.doc(FB.db,'profiles',uidv),function(s){S.myProf=s.exists()?s.data():null;refresh(true)},function(e){console.warn(e);S.myProf='err';refresh(true)});
+}
+function myInfoCard(){
+  if(S.myProf==='err')return '';
+  return '<div class="card"><h3>My member information</h3><p class="meta">Your contact details, marital status and baptism, as given to the church.</p><button class="btn sm ghost" onclick="INFO_OPEN=true;render()">View or change</button></div>';
+}
+// ---------- member information list (Bishop and Full access) ----------
+var MINFO_Q='';
+var MINFO_COLS=[['Name','name'],['Marital status',function(p){return maritalName(p.marital)}],['Partner\'s name','spouse'],['Email','email'],['Address','address'],['Phone','phone'],['Baptized by immersion',function(p){return p.baptized==='yes'?'Yes':p.baptized==='no'?'No':''}],['Church where baptized','bapChurch'],['Date baptized','bapDate'],['Question or comment','comment'],['Last updated',function(p){return ymd(p.updatedAt)}]];
+function minfoVal(p,c){return typeof c[1]==='function'?c[1](p):(p[c[1]]||'')}
+function minfoCard(u){
+  if(!can(u,'final'))return '';
+  var n=S.profs.length;
+  return '<div class="card" style="border-left:4px solid var(--gold)"><b>📋 Member information</b><p class="meta">'+n+' of '+S.users.length+' people have filled in their information.</p><button class="btn sm gold" onclick="go(\'minfo\')">Open</button></div>';
+}
+function minfoView(u){
+  if(!can(u,'final'))return empty('Only the Bishop and Full access leaders can see this page.');
+  var done={};S.profs.forEach(function(p){done[p.id]=1});
+  var q=MINFO_Q.toLowerCase(),list=S.profs.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name))}).filter(function(p){return !q||MINFO_COLS.some(function(c){return String(minfoVal(p,c)).toLowerCase().indexOf(q)>=0})});
+  var notYet=S.users.filter(function(x){return !done[x.id]});
+  var h='<h2>Member information</h2><p class="meta">Answers to the member form that everyone fills in when they first sign in. Please keep this information private.</p>'+
+  '<div class="card"><p><b>'+S.profs.length+'</b> filled in · <b>'+notYet.length+'</b> not yet</p><button class="btn gold" onclick="downloadMinfo()">Download as spreadsheet (Excel)</button></div>'+
+  '<input id="mi_q" placeholder="Search name, phone, address..." value="'+esc(MINFO_Q)+'" oninput="MINFO_Q=this.value;var c=this.selectionStart;render();var i=$(\'#mi_q\');if(i){i.focus();i.setSelectionRange(c,c)}">';
+  h+=list.length?list.map(function(p){return '<div class="card"><h3>'+esc(p.name)+'</h3><p class="meta">'+MINFO_COLS.slice(1).map(function(c){var v=minfoVal(p,c);return v?'<b>'+esc(c[0])+':</b> '+esc(v):''}).filter(Boolean).join('<br>')+'</p></div>'}).join(''):empty(q?'Nobody matches your search.':'Nobody has filled in the form yet.');
+  if(notYet.length&&!q)h+='<h2>Not filled in yet</h2><div class="card"><p class="meta">They will be asked to fill it in the next time they open the app.</p><p>'+notYet.map(function(x){return esc(x.name)}).join(', ')+'</p></div>';
+  return h;
+};
+// A CSV file opens in Excel, Google Sheets or Numbers.
+function csvCell(v){v=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}
+function downloadMinfo(){
+  var rows=[MINFO_COLS.map(function(c){return csvCell(c[0])}).join(',')].concat(S.profs.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name))}).map(function(p){return MINFO_COLS.map(function(c){return csvCell(minfoVal(p,c))}).join(',')}));
+  var blob=new Blob(['﻿'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='elim-member-information-'+todayISO()+'.csv';
+  document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000);
+}
 // ---------- delete my account ----------
 // Removes the person's sign-in, profile, prayer requests, appointment requests,
 // department join requests and phone alert code. Department plans, reports,
@@ -306,7 +394,7 @@ function renderDelPage(){
   var bishop=me().role==='bishop';
   $('#app').innerHTML='<div class="login"><img src="'+LOGO+'" alt="Elim International Ministries logo" style="width:100%;border-radius:14px;margin-bottom:12px"><div class="card"><h3>Delete my account</h3>'+
   (bishop?'<p>A Bishop account cannot be deleted here, so the church never loses its Bishop by mistake. First give the Bishop role to someone else on the People page, and ask them to change your role. Then you can delete your account.</p><button class="btn gold" style="width:100%" onclick="DEL_OPEN=false;render()">Go back</button>':
-  '<p>This will permanently delete:</p><ul class="meta"><li>your sign-in and profile</li><li>your prayer requests and appointment requests</li><li>your department join requests</li><li>phone alerts on your devices</li></ul><p class="meta">Department plans, reports, Sunday team lists, calendar dates and board messages are church records and stay, but your name is removed from the app. This cannot be undone.</p>'+
+  '<p>This will permanently delete:</p><ul class="meta"><li>your sign-in, profile and member information form</li><li>your prayer requests and appointment requests</li><li>your department join requests</li><li>phone alerts on your devices</li></ul><p class="meta">Department plans, reports, Sunday team lists, calendar dates and board messages are church records and stay, but your name is removed from the app. This cannot be undone.</p>'+
   '<label>Type your password to confirm</label><input id="dp" type="password" autocomplete="current-password">'+
   '<label class="ck"><input type="checkbox" id="dc"><span>I understand my account will be deleted for good.</span></label>'+
   '<button class="btn" style="width:100%;background:var(--bad);color:#fff" onclick="doDeleteAccount()">Delete my account</button>'+
@@ -323,9 +411,9 @@ function doDeleteAccount(){
   function mine(col){return FB.getDocs(FB.query(FB.collection(db,col),FB.where('by','==',uidv))).then(function(q){return Promise.all(q.docs.map(function(d){return FB.deleteDoc(d.ref)}))})}
   FB.reauthenticateWithCredential(user,FB.EmailAuthProvider.credential(user.email,pw)).then(function(){
     // Stop listening first, so the app does not re-create the profile while it is being deleted.
-    if(SELF){try{SELF()}catch(e){}SELF=null}unsubAll();
+    if(SELF){try{SELF()}catch(e){}SELF=null}if(PROF_UNSUB){try{PROF_UNSUB()}catch(e){}PROF_UNSUB=null}unsubAll();
     return forgetPush();
-  }).then(function(){return Promise.all(['prayers','appts','joins','flags'].map(mine).concat([FB.deleteDoc(FB.doc(db,'blocks',uidv))]))})
+  }).then(function(){return Promise.all(['prayers','appts','joins','flags'].map(mine).concat([FB.deleteDoc(FB.doc(db,'blocks',uidv)),FB.deleteDoc(FB.doc(db,'profiles',uidv)).catch(function(){})]))})
   .then(function(){return FB.deleteDoc(FB.doc(db,'users',uidv))})
   .then(function(){try{localStorage.removeItem('elimWeak:'+uidv)}catch(e){}LOGIN_NOTE='Your account has been deleted. God bless you.';DEL_OPEN=false;loginMode='login';return FB.deleteUser(user)})
   .then(function(){DELETING=false})  // signing out shows the sign-in page with the note
@@ -341,12 +429,12 @@ function doReset(){
   var em=$('#le').value.trim();if(!em){$('#lerr').textContent='Type your email above, then tap Forgot password.';return}
   FB.sendPasswordResetEmail(FB.auth,em).then(function(){$('#lerr').style.color='var(--ok)';$('#lerr').textContent='A reset link was sent to your email.'}).catch(showErr);
 }
-function logout(){WELCOMED=false;PW_OPEN=false;DEL_OPEN=false;var w=document.getElementById('welc');if(w)w.remove();forgetPush().then(function(){FB.signOut(FB.auth)})}
+function logout(){WELCOMED=false;PW_OPEN=false;DEL_OPEN=false;INFO_OPEN=false;var w=document.getElementById('welc');if(w)w.remove();forgetPush().then(function(){FB.signOut(FB.auth)})}
 function unsubAll(){UNSUBS.forEach(function(f){try{f()}catch(e){}});UNSUBS=[];SRC={}}
-function resetData(){['users','plans','reports','rosters','appts','prayers','news','joins','media','days','slots','compiled','bmsgs','flags','blocked'].forEach(function(k){S[k]=[]})}
+function resetData(){['users','plans','reports','rosters','appts','prayers','news','joins','media','days','slots','compiled','bmsgs','flags','blocked','profs'].forEach(function(k){S[k]=[]})}
 function sortC(a){return a.sort(function(x,y){return (x.createdAt||0)-(y.createdAt||0)})}
 var DEPT_FIXED={};
-function watch(q,key,src){UNSUBS.push(FB.onSnapshot(q,function(snap){
+function watch(q,key,src,onErr){UNSUBS.push(FB.onSnapshot(q,function(snap){
   SRC[key+':'+src]=snap.docs.map(function(d){var o=d.data();o.id=d.id;
     if(o.dept&&OLD_DEPTS[o.dept]){
       // Bishop only: save the new department name on the person's profile.
@@ -354,7 +442,7 @@ function watch(q,key,src){UNSUBS.push(FB.onSnapshot(q,function(snap){
       o.dept=OLD_DEPTS[o.dept]}
     return o});
   var seen={},out=[];Object.keys(SRC).forEach(function(k){if(k.indexOf(key+':')===0)SRC[k].forEach(function(o){if(!seen[o.id]){seen[o.id]=1;out.push(o)}})});
-  S[key]=sortC(out);if(key==='news')notifyNews();if(key==='bmsgs')notifyBoard();refresh()},showErr))}
+  S[key]=sortC(out);if(key==='news')notifyNews();if(key==='bmsgs')notifyBoard();refresh()},onErr||showErr))}
 function subscribeAll(u){
   var C=FB.collection,Q=FB.query,W=FB.where,db=FB.db;
   watch(C(db,'users'),'users','all');
@@ -363,6 +451,7 @@ function subscribeAll(u){
   watch(C(db,'days'),'days','all');
   watch(C(db,'slots'),'slots','all');
   if(can(u,'read'))watch(C(db,'compiled'),'compiled','all');
+  if(can(u,'final'))watch(C(db,'profiles'),'profs','all',function(e){console.warn(e)});
   UNSUBS.push(FB.onSnapshot(FB.doc(db,'meta','social'),function(s){S.social=(s.exists()&&s.data())||{};refresh()},showErr));
   UNSUBS.push(FB.onSnapshot(FB.doc(db,'meta','roles'),function(s){S.roles=(s.exists()&&s.data().list)||[];refresh()},showErr));
   ['plans','reports','rosters'].forEach(function(k){
@@ -384,6 +473,7 @@ function subscribeAll(u){
 }
 function startSession(user){
   S.me=user.uid;S.myDoc=null;S._key='';if(!newsSeen())lsSet('elim_news_seen',String(Date.now()));NEWS_BASE=newsSeen();ALERT_INIT=false;BOARD_BASE=Date.now();BOARD_ALERTED={};setTimeout(registerPush,3000);
+  watchMyProf(user.uid);
   SELF=FB.onSnapshot(FB.doc(FB.db,'users',user.uid),function(snap){
     if(!snap.exists()){
       FB.setDoc(FB.doc(FB.db,'users',user.uid),{name:PENDING_NAME||(user.email||'Member').split('@')[0],role:'member',dept:'',conf:false,book:false}).catch(showErr);return}
@@ -394,7 +484,7 @@ function startSession(user){
     refresh(true);
   },showErr);
 }
-function stopSession(){if(SELF){try{SELF()}catch(e){}SELF=null}unsubAll();resetData();S.me=null;S.myDoc=null;S.view='home'}
+function stopSession(){if(SELF){try{SELF()}catch(e){}SELF=null}if(PROF_UNSUB){try{PROF_UNSUB()}catch(e){}PROF_UNSUB=null}S.myProf=undefined;INFO_OPEN=false;unsubAll();resetData();S.me=null;S.myDoc=null;S.view='home'}
 function refresh(force){
   if(!force){var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;if(S.view==='bible'&&BIB.mode==='read')return}
   render();
@@ -420,12 +510,15 @@ function render(){
   if(S.me&&!S.myDoc){$('#app').innerHTML='<div class="login"><p class="empty">Loading...</p></div>';return}
   var u=S.me?me():null;if(!u){renderLogin();return}
   if(weakFlag()){renderPwPage(true);return}
+  if(S.myProf===undefined){$('#app').innerHTML='<div class="login"><p class="empty">Loading...</p></div>';return}
+  // Keep what the person has typed: do not redraw the form while it is open.
+  if(S.myProf===null||INFO_OPEN){if(!$('#mi_n'))renderInfoPage(S.myProf===null);return}
   if(PW_OPEN){renderPwPage(false);return}
   if(DEL_OPEN){renderDelPage();return}
   var nav=navFor(u.role);
   if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];if(WANT_VIEW.split('-')[1])boardTab=WANT_VIEW.split('-')[1];WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-  if(!nav.some(function(n){return n[0]===S.view}))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v9</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
+  if(!nav.some(function(n){return n[0]===S.view})&&!(S.view==='minfo'&&can(u,'final')))S.view='home';
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v10</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
   var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
   if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}
@@ -434,6 +527,7 @@ function render(){
 
 // ---------- views ----------
 var VIEWS={};
+VIEWS.minfo=minfoView;
 var VISION='Inspiring people to be who God created them to be. Helping them to find their place, develop their faith, and live their potential.';
 var MISSIONS=[
  ['Evangelism','We are committed to publicly preaching the Gospel, sharing the message and teachings of Jesus Christ, following the laws of the country and the regulations of the cities.','Matthew 5:15-16'],
@@ -468,7 +562,7 @@ VIEWS.home=function(u){
     h+='<div class="card"><h3>This month ('+monthLabel(m)+')</h3><p class="meta">Action plan: <b>'+(hp?'submitted':'not yet submitted')+'</b><br>Monthly report: <b>'+(hr?'submitted':'not yet submitted')+'</b></p>'+(hp?'':'<button class="btn sm gold" onclick="go(\'plan\')">Submit action plan</button>')+(hr?'':'<button class="btn sm" onclick="go(\'report\')">Write report</button>')+'</div>';
   }
   var lm=S.media[S.media.length-1];if(lm)h+='<div class="card" style="border-left:4px solid var(--gold)"><b>🎧 '+esc(tabName())+': '+esc(lm.title)+'</b><br><button class="btn sm gold" onclick="go(\'media\')">Watch / listen</button></div>';
-  h+=alertsCard()+backupReminder(u);
+  h+=minfoCard(u)+alertsCard()+backupReminder(u);
   h+='<h2>Announcements</h2>'+(S.news.length?S.news.slice().reverse().map(function(n){return '<div class="card"><h3>'+((n.createdAt||0)>NEWS_BASE?'<span class="tag submitted">New</span> ':'')+esc(n.title)+'</h3><div class="meta">'+esc(n.date)+'</div><p>'+esc(n.body)+'</p></div>'}).join(''):empty('No announcements yet.'));
   markNewsSeen();
   h+='<div class="card"><p class="verse">“The Lord bless you and keep you; the Lord make his face shine on you.” <span class="meta">- Numbers 6:24-25</span></p></div>';
@@ -479,7 +573,7 @@ VIEWS.info=function(u){
   visionMissionCard()+
   '<div class="card"><h3>Service times</h3><p class="meta">Sunday service: 09:00<br>Midweek prayer: Wednesday 18:00<br>Youth meeting: Friday 17:00<br><i>(Edit these with your real times.)</i></p></div>'+
   '<div class="card"><h3>Departments</h3><p>'+DEPTS.map(function(d){return '<span class="tag" style="margin:0 4px 6px 0">'+esc(d)+'</span>'}).join('')+'</p></div>'+
-  '<div class="card"><h3>Contact</h3><p class="meta">Add phone, email and address here.</p></div>'+'<div class="card"><h3>Follow us</h3>'+socialLinks()+'</div>'+joinCard2(u)+blockedCard()+'<div class="card"><h3>My account</h3><p class="meta">You can delete your account at any time.</p><button class="btn sm ghost" style="color:var(--bad)" onclick="DEL_OPEN=true;render()">Delete my account</button></div>'+legalLinks();
+  '<div class="card"><h3>Contact</h3><p class="meta">Add phone, email and address here.</p></div>'+'<div class="card"><h3>Follow us</h3>'+socialLinks()+'</div>'+joinCard2(u)+blockedCard()+myInfoCard()+'<div class="card"><h3>My account</h3><p class="meta">You can delete your account at any time.</p><button class="btn sm ghost" style="color:var(--bad)" onclick="DEL_OPEN=true;render()">Delete my account</button></div>'+legalLinks();
 };
 function myJoins(){return S.joins.filter(function(j){return j.by===S.me})}
 function newJoins(u){return S.joins.filter(function(j){return j.status==='new'&&(u.role==='bishop'||j.dept===u.dept)}).length}
@@ -1190,7 +1284,7 @@ VIEWS.bible=function(u){
 VIEWS.people=function(){
   var h=flagsCard()+'<h2>People &amp; roles</h2><p class="meta">Assign roles so each person sees the right tools.</p>';
   h+=S.users.map(function(x){return '<div class="card"><b>'+esc(x.name)+'</b><div class="row"><div><label>Role</label><select onchange="setRole(\''+sid(x.id)+'\',this.value)">'+Object.keys(ROLES).map(function(r){return '<option value="'+r+'"'+(x.role===r?' selected':'')+'>'+ROLES[r]+'</option>'}).join('')+'</select></div><div><label>Department</label><select onchange="setDept(\''+sid(x.id)+'\',this.value)"><option value="">-</option>'+DEPTS.map(function(d){return '<option'+(x.dept===d?' selected':'')+'>'+esc(d)+'</option>'}).join('')+'</select></div></div>'+boardSelect(x)+(x.role==='bishop'||x.role==='senior'?'':'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.conf?' checked':'')+' onchange="setConf(\''+sid(x.id)+'\',this.checked)">Can see confidential pastoral items (appointments, private prayers)</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.book||x.conf?' checked':'')+(x.conf?' disabled':'')+' onchange="setBook(\''+sid(x.id)+'\',this.checked)">Members can book appointments with this person</label>')+'</div>'}).join('');
-  h+=backupCard();
+  h+=minfoCard(me())+backupCard();
   return h;
 };
 // ---------- Executive and Representative boards ----------
@@ -1421,7 +1515,7 @@ function forgetPush(){
 // Downloads every record the Bishop can see as one file. Keep the files somewhere
 // safe (for example a USB stick or a private cloud folder). They contain private
 // prayer requests and appointments, so do not share them.
-var BACKUP_COLS=['users','news','media','plans','reports','rosters','compiled','days','slots','appts','prayers','joins'];
+var BACKUP_COLS=['users','profiles','news','media','plans','reports','rosters','compiled','days','slots','appts','prayers','joins'];
 var BACKUP_DAYS=14;
 function lastBackup(){return +lsGet('elim_backup_at')||0}
 function backupReminder(u){
@@ -1438,7 +1532,7 @@ function downloadBackup(){
   var b=$('#bk_btn');if(b){b.disabled=true;b.textContent='Preparing...'}
   var out={app:'Elim International Ministries',madeAt:new Date().toISOString(),madeBy:u.name,data:{}};
   Promise.all(BACKUP_COLS.map(function(c){return FB.getDocs(FB.collection(FB.db,c)).then(function(snap){
-    out.data[c]={};snap.docs.forEach(function(d){out.data[c][d.id]=d.data()})})}).concat(
+    out.data[c]={};snap.docs.forEach(function(d){out.data[c][d.id]=d.data()})}).catch(function(e){if(c!=='profiles')throw e})}).concat(
     ['social','roles'].map(function(k){return FB.getDoc(FB.doc(FB.db,'meta',k)).then(function(d){out.data.meta=out.data.meta||{};if(d.exists())out.data.meta[k]=d.data()})})))
   .then(function(){
     var blob=new Blob([JSON.stringify(out,null,1)],{type:'application/json'}),a=document.createElement('a');

@@ -343,6 +343,33 @@ service cloud.firestore {
         && newData().list is list && newData().list.size() <= 500;
     }
 
+    // ---------- member information form ----------
+    // Each person's answers to the member form (contact details, marital
+    // status, baptism). Only that person, the Bishop and "Full access" people
+    // can read them. Only the person can fill them in or change them.
+    function profileOk() {
+      let d = newData();
+      return d.keys().hasOnly(['name', 'marital', 'spouse', 'email', 'address', 'phone', 'baptized', 'bapChurch', 'bapDate', 'comment', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['name', 'marital', 'email', 'address', 'phone', 'baptized', 'updatedAt'])
+        && shortText(d.name, 100) && d.name.size() > 0
+        && d.marital in ['single', 'married', 'separated', 'widowed']
+        && shortText(d.get('spouse', ''), 100)
+        && shortText(d.email, 200) && d.email.size() > 0
+        && shortText(d.address, 300) && d.address.size() > 0
+        && shortText(d.phone, 40) && d.phone.size() > 0
+        && d.baptized in ['yes', 'no']
+        && shortText(d.get('bapChurch', ''), 150)
+        && shortText(d.get('bapDate', ''), 10)
+        && shortText(d.get('comment', ''), 1000)
+        && d.get('createdAt', 0) is number
+        && d.updatedAt is number;
+    }
+    match /profiles/{userId} {
+      allow read: if (signedIn() && userId == uid()) || isFinal();
+      allow create, update: if signedIn() && userId == uid() && profileOk();
+      allow delete: if (signedIn() && userId == uid()) || isBishop();
+    }
+
     // Anything not listed above is closed.
   }
 }

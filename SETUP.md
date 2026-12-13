@@ -422,6 +422,30 @@ Until you do this, "Delete my account" and "Report" will show an error.
 - **Apple App Store:** developer account ($99 a year). Fill in "App Privacy" and the age rating. Apple sometimes refuses apps that are only a website inside a phone app, so plan Google Play first.
 - When the stores ask for a test account for their reviewers, create a normal member account for them (and put it on a board if you want them to see Report and Block).
 
+## 12. Member information form (first sign-in)
+
+Everyone now fills in a short **member information form** the first time they sign in, before they can see the Home page or anything else. People who already have an account are asked the next time they open the app. The questions are the same as the church's "Contact Information" Google Form, in Kinyarwanda and English:
+
+- Full name, marital status, partner's name (only asked if married)
+- Email, address, phone number
+- Baptized by immersion? If yes: in which church, and when
+- Question or comment (optional)
+
+Each person can see and change their own answers later: **Ministry** page > **My member information**.
+
+**Who can see the answers:** only the person, the Bishop, and people with the "Full access (like Bishop)" role. Other members and leaders cannot.
+
+**Seeing everyone's answers:** the Bishop (and Full access) see a **📋 Member information** card on Home and on the People page. Tap **Open** to see everyone's answers, search them, see who has not filled the form yet, and tap **Download as spreadsheet (Excel)** to save everything as a file that opens in Excel or Google Sheets. The answers are also included in the normal Bishop backup (part 6). Please keep these files private.
+
+The Privacy Policy page was updated to say this information is collected.
+
+### Step A – publish the new rules (needed)
+
+1. Open https://console.firebase.google.com, project **elim-app-224f8**, then **Firestore Database > Rules**.
+2. Delete everything there, paste in the whole contents of `firestore.rules` from this repository, and click **Publish**.
+
+Until you do this, the app works as before and simply does not show the form, so nobody gets stuck. As soon as the rules are published, everyone is asked to fill it in.
+
 ## Files in this repository
 
 | File | What it is |
