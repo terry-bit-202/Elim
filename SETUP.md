@@ -446,6 +446,98 @@ The Privacy Policy page was updated to say this information is collected.
 
 Until you do this, the app works as before and simply does not show the form, so nobody gets stuck. As soon as the rules are published, everyone is asked to fill it in.
 
+## 13. Two-step login (a code from a phone app)
+
+**What it is:** after typing their password, a person also types a 6-digit code
+from a free **authenticator app** on their phone. The code changes every 30
+seconds. A hacker who steals or guesses a password still cannot get in without
+that phone.
+
+- The **Bishop** and people with **Full access (like Bishop)** must turn it on.
+  The app asks them the next time they open it, and they cannot use the app
+  until it is done (about 3 minutes, only once).
+- **Everyone else can choose** to turn it on: tap the **🔑** button at the top
+  of the app, then **Turn on two-step login**.
+- Authenticator apps (all free): on iPhone the built-in **Passwords** app
+  works, or install **Google Authenticator** or **Microsoft Authenticator**.
+- When someone turns it on, the app first sends them an email to confirm their
+  address (Firebase requires this), then asks for their password, then shows a
+  button, a QR picture and a key to add the church to their authenticator app.
+
+**Cost: free.** It uses the free Spark plan. It needs a free upgrade inside
+Firebase (step A) that allows up to 3,000 people signing in per day, far more
+than the church needs. Text-message (SMS) codes were **not** used, because SMS
+needs the paid Blaze plan and costs money for every message.
+
+Do these steps **after this change is merged**, in order:
+
+### Step A – free upgrade in Firebase
+
+1. Open https://console.firebase.google.com, project **elim-app-224f8**.
+2. Click **Authentication**, then the **Settings** tab.
+3. Look for **Upgrade to Firebase Authentication with Identity Platform**
+   (it may also show as a blue banner) and click **Upgrade** / **Next**.
+   If it asks about billing or a credit card, **stop** and tell Claude: the
+   upgrade should not need one on the free plan.
+
+### Step B – switch on authenticator codes
+
+Firebase has no button for this, so a small GitHub job does it:
+
+1. Open https://github.com/terry-bit-202/Elim/actions/workflows/two-step.yml
+2. Click **Run workflow**, choose **Turn on two-step login for the app**, leave
+   the email box empty, and click the green **Run workflow** button.
+3. After about a minute the run should get a green tick. (Or ask Claude to run
+   it for you.)
+
+### Step C – tell the app it is ready
+
+Ask Claude to switch on two-step login in the app (it changes
+`TWO_STEP_ON=false` to `true` at the top of the two-step section of
+`index.html`). Until then, nobody sees anything new and nothing changes for
+anyone.
+
+### If someone loses their phone
+
+1. Open https://github.com/terry-bit-202/Elim/actions/workflows/two-step.yml
+2. Click **Run workflow**, choose **Remove two-step login from one person
+   (lost phone)**, type their email, and run it.
+3. They can now sign in with only their password. If they are the Bishop or
+   Full access, the app asks them to set it up again on their new phone.
+
+If someone never receives the confirmation email (step 1 of turning it on),
+check their Spam folder first. If it still does not come, run the same job and
+choose **Mark one person's email as confirmed**.
+
+The email you type is hidden in GitHub's public log.
+
+## 14. Website safety settings (Netlify)
+
+The app is now also at **https://elim-international-ministries.netlify.app**.
+The new file `netlify.toml` tells Netlify to send extra **safety headers** with
+every page. They tell the browser to only run code from this site and from
+Google/Firebase, to refuse to show the app inside another website (a trick
+used to make people tap hidden buttons), and to always use a secure
+connection. There is nothing to do: Netlify uses the file automatically.
+(GitHub Pages cannot send these headers, which is one reason to use the
+Netlify address.)
+
+Recommended once, in Firebase:
+
+1. **Authorized domains:** Firebase console > **Authentication > Settings >
+   Authorized domains > Add domain**, and add
+   `elim-international-ministries.netlify.app`. Remove any domain in that list
+   that you do not recognise (keep `localhost`, `elim-app-224f8.firebaseapp.com`,
+   `elim-app-224f8.web.app` and `terry-bit-202.github.io`).
+2. **2-step verification on your own Google, GitHub and Netlify accounts.**
+   Whoever controls these accounts controls the app. Turn on 2-step
+   verification in each one's security settings (Google: myaccount.google.com
+   > Security; GitHub: Settings > Password and authentication; Netlify: User
+   settings > Security).
+
+Later, when everyone uses the Netlify address, you can switch off the old
+GitHub Pages copy so there is only one address to protect.
+
 ## Files in this repository
 
 | File | What it is |
@@ -455,3 +547,6 @@ Until you do this, the app works as before and simply does not show the form, so
 | `firestore.rules` | Database security rules (see step 1) |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png`, `apple-touch-icon.png` | Let people install the app on their phone and show alerts |
 | `.github/workflows/announce.yml`, `tools/` | The free GitHub job that sends announcement and board message alerts (see part 5) |
+| `.github/workflows/two-step.yml`, `tools/two-step.mjs` | Turns on two-step login, or removes it from someone who lost their phone (see part 13) |
+| `qrcode.js` | Draws the QR picture when someone turns on two-step login (free, MIT license) |
+| `netlify.toml` | Safety settings for the Netlify website (see part 14) |
