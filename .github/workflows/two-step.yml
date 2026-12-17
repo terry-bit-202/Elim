@@ -1,0 +1,52 @@
+# Tools for two-step login in the Elim app (see SETUP.md, part 13).
+# Press "Run workflow" on GitHub (Actions tab) and pick what to do.
+# Uses the same FIREBASE_SERVICE_ACCOUNT secret as the phone alerts.
+name: Two-step login tools
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: What should be done?
+        type: choice
+        required: true
+        options:
+          - Turn on two-step login for the app
+          - Remove two-step login from one person (lost phone)
+          - Mark one person's email as confirmed
+      email:
+        description: The person's email (only for the 2nd and 3rd choice)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Hide the email in the public log
+        env:
+          EMAIL: ${{ inputs.email }}
+        run: |
+          if [ -n "$EMAIL" ]; then echo "::add-mask::$EMAIL"; fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/package-lock.json
+
+      - name: Install
+        run: npm ci --prefix tools --no-audit --no-fund
+
+      - name: Do it
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TASK: ${{ inputs.task }}
+          EMAIL: ${{ inputs.email }}
+        run: node tools/two-step.mjs

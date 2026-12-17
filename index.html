@@ -182,7 +182,7 @@ function empty(t){return '<div class="empty">'+t+'</div>'}
 // ---------- auth & live data (Firebase) ----------
 var loginMode='login',PENDING_NAME='',PENDING_JOIN=[],SELF=null,UNSUBS=[],SRC={};
 function errMsg(e){if(e&&e.friendly)return e.message;var c=(e&&e.code)||'';
-  var m={'auth/invalid-credential':'Email or password is not correct.','auth/wrong-password':'Email or password is not correct.','auth/user-not-found':'Email or password is not correct.','auth/invalid-email':'That email address is not valid.','auth/email-already-in-use':'That email is already registered. Try signing in.','auth/weak-password':'That password is too weak. '+PW_RULE,'auth/password-does-not-meet-requirements':'That password is too weak. '+PW_RULE,'auth/requires-recent-login':'Please sign out, sign in again, then change your password.','auth/too-many-requests':'Too many tries. Please wait a few minutes.','auth/network-request-failed':'No internet connection.','auth/missing-password':'Enter your password.','permission-denied':'You do not have permission to do that.'};
+  var m={'auth/invalid-verification-code':'That code is not correct.','auth/requires-recent-login':'For your safety, please sign out and sign in again, then try again.','auth/unverified-email':'Please confirm your email address first.','auth/invalid-credential':'Email or password is not correct.','auth/wrong-password':'Email or password is not correct.','auth/user-not-found':'Email or password is not correct.','auth/invalid-email':'That email address is not valid.','auth/email-already-in-use':'That email is already registered. Try signing in.','auth/weak-password':'That password is too weak. '+PW_RULE,'auth/password-does-not-meet-requirements':'That password is too weak. '+PW_RULE,'auth/requires-recent-login':'Please sign out, sign in again, then change your password.','auth/too-many-requests':'Too many tries. Please wait a few minutes.','auth/network-request-failed':'No internet connection.','auth/missing-password':'Enter your password.','permission-denied':'You do not have permission to do that.'};
   return m[c]||('Something went wrong ('+(c||(e&&e.message)||'error')+').')}
 function showErr(e){console.error(e);var t=errMsg(e),l=$('#lerr');if(l)l.textContent=t;else alert2(t)}
 function put(pr,msg){pr.catch(showErr);if(msg)flash(msg);render()}
@@ -254,6 +254,7 @@ function doLogin(){
       lockSet(em,{n:k.n,until:0});
       var left=LOCK_TRIES-k.n;l.textContent='Email or password is not correct. '+left+' more '+(left===1?'try':'tries')+' before sign-in is blocked for '+LOCK_MIN+' minutes.';return;
     }
+    if(c==='auth/multi-factor-auth-required'){lockSet(em,null);MFA_RES=FB.getMultiFactorResolver(FB.auth,e);MFA_EMAIL=em;MFA_WEAK=!pwStrong(pw);renderCodePage();return}
     if(c==='auth/too-many-requests'){l.textContent='Too many wrong tries. Firebase has paused sign-in for this account for a while. Wait, or tap "Forgot password?" below.';return}
     showErr(e);
   });
@@ -277,10 +278,10 @@ function weakFlag(){try{return S.me&&localStorage.getItem('elimWeak:'+S.me)==='1
 function renderPwPage(must){
   $('#app').innerHTML='<div class="login"><img src="'+LOGO+'" alt="Elim International Ministries logo" style="width:100%;border-radius:14px;margin-bottom:12px"><div class="card"><h3>'+(must?'Please choose a stronger password':'Change my password')+'</h3>'+
   (must?'<p class="meta">To keep everyone safe, passwords now need a capital letter, a small letter, a number and a symbol. Please choose a new one to continue.</p>':'')+
-  '<label>Current password</label><input id="pc" type="password" autocomplete="current-password"><label>New password</label><input id="pn" type="password" autocomplete="new-password" oninput="pwHint(this.value,\'pnh\')"><div id="pnh">'+pwChecklist('')+'</div><label>Type the new password again</label><input id="pn2" type="password" autocomplete="new-password">'+
+  '<label>Current password</label><input id="pc" type="password" autocomplete="current-password">'+codeField('pcc')+'<label>New password</label><input id="pn" type="password" autocomplete="new-password" oninput="pwHint(this.value,\'pnh\')"><div id="pnh">'+pwChecklist('')+'</div><label>Type the new password again</label><input id="pn2" type="password" autocomplete="new-password">'+
   '<button class="btn gold" style="width:100%" onclick="doChangePw()">Save new password</button>'+
   '<p style="text-align:center;margin:12px 0 0">'+(must?'<a href="#" class="meta" onclick="logout();return false">Sign out</a>':'<a href="#" class="meta" onclick="PW_OPEN=false;render();return false">Cancel</a>')+'</p>'+
-  '<p id="lerr" class="meta" style="color:var(--bad);margin:8px 0 0"></p></div>'+(must?'':'<p class="meta" style="text-align:center"><a href="#" style="color:var(--bad)" onclick="PW_OPEN=false;DEL_OPEN=true;render();return false">Delete my account</a></p>')+'</div>';
+  '<p id="lerr" class="meta" style="color:var(--bad);margin:8px 0 0"></p></div>'+(must||!TWO_STEP_ON?'':'<div class="card"><h3>Two-step login</h3><p class="meta">'+(hasTwoStep()?'<b style="color:var(--ok)">✓ On.</b> After your password you also type a code from your authenticator app.':'Off. Turn it on so a hacker who learns your password still cannot get in.')+'</p><button class="btn" style="width:100%" onclick="PW_OPEN=false;TWO_OPEN=true;TWO={};render()">'+(hasTwoStep()?'Manage two-step login':'Turn on two-step login')+'</button></div>')+(must?'':'<p class="meta" style="text-align:center"><a href="#" style="color:var(--bad)" onclick="PW_OPEN=false;DEL_OPEN=true;render();return false">Delete my account</a></p>')+'</div>';
 }
 function doChangePw(){
   var cur=$('#pc').value,pn=$('#pn').value,pn2=$('#pn2').value,l=$('#lerr'),user=FB.auth.currentUser;
@@ -291,11 +292,159 @@ function doChangePw(){
   pwCheck(pn).then(function(ok){
     if(!ok){l.textContent='That password is too weak. '+PW_RULE;return}
     l.style.color='var(--mut)';l.textContent='Saving...';
-    return FB.reauthenticateWithCredential(user,FB.EmailAuthProvider.credential(user.email,cur)).then(function(){return FB.updatePassword(user,pn)}).then(function(){
+    return reauth(user,cur,($('#pcc')||{}).value).then(function(){return FB.updatePassword(FB.auth.currentUser,pn)}).then(function(){
       try{localStorage.removeItem('elimWeak:'+user.uid)}catch(e){}
       PW_OPEN=false;flash('Your password was changed.');render();
     });
   }).catch(function(e){l.style.color='';var c=(e&&e.code)||'';l.textContent=(c==='auth/invalid-credential'||c==='auth/wrong-password')?'Your current password is not correct.':errMsg(e)});
+}
+// ---------- two-step login (a code from an authenticator app) ----------
+// After the password, people who turned this on also type a 6-digit code from a
+// free authenticator app on their phone (the iPhone's own Passwords app, Google
+// Authenticator or Microsoft Authenticator). A hacker who steals a password
+// still cannot get in without that phone.
+// The Bishop and "Full access" people must use it; everyone else can choose to.
+// It only works after the steps in SETUP.md part 13; until then keep TWO_STEP_ON=false.
+var TWO_STEP_ON=false;
+var TWO_STEP_MUST=['bishop','senior'];
+var TWO_APP='Elim International Ministries';
+var MFA_RES=null,MFA_EMAIL='',MFA_WEAK=false,TWO_OPEN=false,TWO_SKIP=false,TWO={};
+function twoFactors(){var u=window.FB&&FB.auth&&FB.auth.currentUser;try{return u?FB.multiFactor(u).enrolledFactors:[]}catch(e){return []}}
+function hasTwoStep(){return twoFactors().length>0}
+function twoMust(u){return TWO_STEP_ON&&!TWO_SKIP&&!!u&&TWO_STEP_MUST.indexOf(u.role)>=0&&!hasTwoStep()}
+function codeInput(id){return '<input id="'+id+'" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" style="letter-spacing:4px;font-size:20px;text-align:center">'}
+function cleanCode(v){return String(v||'').replace(/\D/g,'')}
+function codeField(id){return hasTwoStep()?'<label>Code from your authenticator app</label>'+codeInput(id):''}
+function totpHint(res){return (res&&res.hints||[]).find(function(h){return h.factorId===FB.TotpMultiFactorGenerator.FACTOR_ID})}
+function friendly(t){var e=new Error(t);e.friendly=true;return e}
+// Confirms the password again (and the code, for people with two-step login on).
+function reauth(user,pw,code){
+  return FB.reauthenticateWithCredential(user,FB.EmailAuthProvider.credential(user.email,pw)).catch(function(e){
+    if(!e||e.code!=='auth/multi-factor-auth-required')throw e;
+    var r=FB.getMultiFactorResolver(FB.auth,e),h=totpHint(r);code=cleanCode(code);
+    if(!h)throw e;
+    if(code.length!==6)throw friendly('Also type the 6-digit code from your authenticator app.');
+    return r.resolveSignIn(FB.TotpMultiFactorGenerator.assertionForSignIn(h.uid,code));
+  });
+}
+// Second step of signing in: the code page.
+function renderCodePage(){
+  $('#app').innerHTML='<div class="login"><img src="'+LOGO+'" alt="Elim International Ministries logo" style="width:100%;border-radius:14px;margin-bottom:12px"><div class="card"><h3>Two-step login</h3>'+
+  '<p class="meta">Your password is correct. Now open your authenticator app and type the 6-digit code shown for <b>'+esc(TWO_APP)+'</b>.</p>'+
+  '<label>Code</label>'+codeInput('mc')+'<button class="btn gold" style="width:100%" onclick="doCode()">Sign in</button>'+
+  '<p id="lerr" class="meta" style="color:var(--bad);margin:8px 0 0"></p>'+
+  '<p style="text-align:center;margin:12px 0 0"><a href="#" class="meta" onclick="MFA_RES=null;render();return false">Cancel</a></p>'+
+  '<p class="meta">Lost your phone or deleted the app? Ask the Bishop or the person who looks after the app to remove two-step login from your account, then sign in and turn it on again.</p></div></div>';
+}
+function doCode(){
+  var code=cleanCode($('#mc').value),l=$('#lerr'),h=totpHint(MFA_RES);l.style.color='';
+  if(code.length!==6){l.textContent='Type the 6-digit code.';return}
+  var m=lockMinsLeft(MFA_EMAIL);if(m){l.textContent='Too many wrong codes. Sign-in for this email is blocked on this device for '+m+' more minute'+(m===1?'':'s')+'.';return}
+  if(!h){l.textContent='This account uses a kind of two-step login this app does not know. Please ask for help.';return}
+  l.style.color='var(--mut)';l.textContent='Checking...';
+  MFA_RES.resolveSignIn(FB.TotpMultiFactorGenerator.assertionForSignIn(h.uid,code)).then(function(cred){
+    lockSet(MFA_EMAIL,null);
+    if(MFA_WEAK)try{localStorage.setItem('elimWeak:'+cred.user.uid,'1')}catch(e){}
+    MFA_RES=null;render();
+  }).catch(function(e){
+    l.style.color='';var c=(e&&e.code)||'';
+    if(c==='auth/invalid-verification-code'){
+      var k=lockGet(MFA_EMAIL);k.n=(k.n||0)+1;
+      if(k.n>=LOCK_TRIES){lockSet(MFA_EMAIL,{n:0,until:Date.now()+LOCK_MIN*60000});MFA_RES=null;LOGIN_NOTE='';render();var x=$('#lerr');if(x)x.textContent='Too many wrong codes. Sign-in for this email is blocked on this device for '+LOCK_MIN+' minutes.';return}
+      lockSet(MFA_EMAIL,{n:k.n,until:0});
+      l.textContent='That code is not correct. Use the newest code (it changes every 30 seconds) and check that the time on your phone is set automatically.';return;
+    }
+    if(c==='auth/too-many-requests'){l.textContent='Too many tries. Please wait a while and try again.';return}
+    if(c==='auth/code-expired'||c==='auth/missing-multi-factor-session'||c==='auth/invalid-multi-factor-session'){MFA_RES=null;render();var y=$('#lerr');if(y)y.textContent='That took too long. Please sign in again.';return}
+    l.textContent=errMsg(e);
+  });
+}
+// Turning two-step login on or off (from the key button, or required for Bishop / Full access).
+function loadQr(){return window.qrcode?Promise.resolve():new Promise(function(ok,no){var s=document.createElement('script');s.src='qrcode.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+function drawQr(url){loadQr().then(function(){var q=qrcode(0,'M');q.addData(url);q.make();var b=$('#tw_qr');if(b)b.innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true})}).catch(function(){})}
+function twoOff(){TWO_OPEN=false;TWO={};render()}
+function renderTwoPage(must){
+  var user=FB.auth.currentUser,u=me()||{};if(!user)return;
+  var on=hasTwoStep(),h='',tail;
+  if(on){
+    h='<p><b style="color:var(--ok)">✓ Two-step login is ON</b> for your account.</p><p class="meta">Each time you sign in on a new phone or computer, you type your password and then the code from your authenticator app.</p>';
+    if(TWO_STEP_MUST.indexOf(u.role)>=0)h+='<p class="meta">Because you are '+esc(ROLES[u.role]||u.role)+', it must stay on to protect the church\'s information.</p>';
+    else h+='<p class="meta">To turn it off, type your password and a code, then tap the button.</p><label>Password</label><input id="tw_p" type="password" autocomplete="current-password">'+codeField('tw_c')+'<button class="btn" style="width:100%;background:var(--bad);color:#fff" onclick="doTwoOff()">Turn off two-step login</button>';
+  }else if(!user.emailVerified){
+    h='<p class="meta">Two-step login means that after your password you also type a 6-digit code from an app on your phone. A hacker who learns your password still cannot get in.</p>'+
+      '<p><b>Step 1 of 3: confirm your email address</b></p><p class="meta">We will send an email to <b>'+esc(user.email)+'</b>. Open it and tap the link, then come back here.</p>'+
+      '<button class="btn gold" style="width:100%" onclick="doTwoMail()">'+(TWO.sent?'Send the email again':'Send me the email')+'</button>'+
+      (TWO.sent?'<button class="btn" style="width:100%" onclick="doTwoCheck()">I have tapped the link in the email</button><p class="meta">No email? Look in your Spam or Junk folder.</p>':'');
+  }else if(!TWO.secret){
+    h='<p class="meta">Two-step login means that after your password you also type a 6-digit code from an app on your phone. A hacker who learns your password still cannot get in.</p>'+
+      '<p><b>Step 2 of 3: type your password</b></p><label>Password</label><input id="tw_p" type="password" autocomplete="current-password"><button class="btn gold" style="width:100%" onclick="doTwoStart()">Continue</button>';
+  }else{
+    h='<p><b>Step 3 of 3: add the church to your authenticator app</b></p>'+
+      '<p class="meta"><b>On iPhone:</b> tap the button below and choose to add the code to Passwords (iPhone\'s own app). You can also install the free Google Authenticator or Microsoft Authenticator app first.</p>'+
+      '<a class="btn" style="display:block;text-align:center;text-decoration:none;font-family:system-ui;font-weight:600" href="'+esc(TWO.url)+'">Add to my authenticator app</a>'+
+      '<p class="meta">Using another phone? Scan this picture with the authenticator app:</p><div id="tw_qr" style="background:#fff;padding:8px;border-radius:10px;max-width:220px;margin:0 auto"></div>'+
+      '<p class="meta">Or type this key into the app by hand:<br><b style="word-break:break-all;font-family:monospace">'+esc(TWO.secret.secretKey)+'</b> <button class="btn sm" onclick="doTwoCopy()">Copy</button></p>'+
+      '<label>Now type the 6-digit code the app shows</label>'+codeInput('tw_c')+'<button class="btn gold" style="width:100%" onclick="doTwoOn()">Turn on two-step login</button>';
+  }
+  tail=must?'<a href="#" class="meta" onclick="logout();return false">Sign out</a>':'<a href="#" class="meta" onclick="twoOff();return false">'+(on?'Back':'Cancel')+'</a>';
+  $('#app').innerHTML='<div class="login"><img src="'+LOGO+'" alt="Elim International Ministries logo" style="width:100%;border-radius:14px;margin-bottom:12px"><div class="card" id="tw_card"><h3>'+(must?'Please turn on two-step login':'Two-step login')+'</h3>'+
+  (must?'<p class="meta">To protect the church\'s private information, the Bishop and people with full access must use two-step login. It takes about 3 minutes and you only do it once.</p>':'')+h+
+  '<p id="lerr" class="meta" style="color:var(--bad);margin:8px 0 0"></p><p style="text-align:center;margin:12px 0 0">'+tail+'</p></div></div>';
+  if(TWO.secret&&!on)drawQr(TWO.url);
+}
+function twoErr(e){
+  var l=$('#lerr'),c=(e&&e.code)||'';if(!l)return;l.style.color='';
+  if(c==='auth/invalid-credential'||c==='auth/wrong-password'){l.textContent='Your password is not correct.';return}
+  if(c==='auth/invalid-verification-code'){l.textContent='That code is not correct. Use the newest code (it changes every 30 seconds).';return}
+  if(c==='auth/operation-not-allowed'||c==='auth/admin-restricted-operation'){
+    TWO_SKIP=true;l.textContent='Two-step login is not switched on in Firebase yet (SETUP.md part 13). You can use the app for now.';
+    setTimeout(function(){TWO_OPEN=false;TWO={};render()},4000);return}
+  if(c==='auth/unverified-email'){TWO={};renderTwoPage(twoMust(me()));return}
+  if(c==='auth/requires-recent-login'){TWO={};renderTwoPage(twoMust(me()));var x=$('#lerr');if(x)x.textContent='For your safety, please type your password again.';return}
+  l.textContent=errMsg(e);
+}
+function doTwoMail(){
+  var l=$('#lerr');l.style.color='var(--mut)';l.textContent='Sending...';
+  FB.sendEmailVerification(FB.auth.currentUser).then(function(){TWO.sent=true;renderTwoPage(twoMust(me()));var x=$('#lerr');x.style.color='var(--ok)';x.textContent='Email sent. Open it and tap the link.'}).catch(twoErr);
+}
+function doTwoCheck(){
+  var user=FB.auth.currentUser;
+  user.reload().then(function(){
+    if(!FB.auth.currentUser.emailVerified){var l=$('#lerr');l.style.color='';l.textContent='Your email is not confirmed yet. Open the email and tap the link, then try again.';return}
+    // Get a fresh sign-in pass that knows the email is confirmed.
+    return FB.auth.currentUser.getIdToken(true).then(function(){renderTwoPage(twoMust(me()))});
+  }).catch(twoErr);
+}
+function doTwoStart(){
+  var user=FB.auth.currentUser,pw=$('#tw_p').value,l=$('#lerr');
+  if(!pw){l.textContent='Type your password.';return}
+  l.style.color='var(--mut)';l.textContent='Please wait...';
+  reauth(user,pw).then(function(){return FB.multiFactor(FB.auth.currentUser).getSession()})
+  .then(function(s){return FB.TotpMultiFactorGenerator.generateSecret(s)})
+  .then(function(sec){TWO.secret=sec;TWO.url=sec.generateQrCodeUrl(FB.auth.currentUser.email,TWO_APP);renderTwoPage(twoMust(me()))})
+  .catch(twoErr);
+}
+function doTwoCopy(){try{navigator.clipboard.writeText(TWO.secret.secretKey).then(function(){var l=$('#lerr');l.style.color='var(--ok)';l.textContent='Key copied.'})}catch(e){}}
+function doTwoOn(){
+  var code=cleanCode($('#tw_c').value),l=$('#lerr');
+  if(code.length!==6){l.textContent='Type the 6-digit code from the app.';return}
+  l.style.color='var(--mut)';l.textContent='Checking...';
+  FB.multiFactor(FB.auth.currentUser).enroll(FB.TotpMultiFactorGenerator.assertionForEnrollment(TWO.secret,code),'Authenticator app').then(function(){
+    TWO={};TWO_OPEN=false;flash('Two-step login is now on. Keep your authenticator app on your phone.');render();
+  }).catch(twoErr);
+}
+function doTwoOff(){
+  var user=FB.auth.currentUser,pw=$('#tw_p').value,l=$('#lerr');
+  if(!pw){l.textContent='Type your password.';return}
+  l.style.color='var(--mut)';l.textContent='Please wait...';
+  reauth(user,pw,($('#tw_c')||{}).value).then(function(){
+    var mf=FB.multiFactor(FB.auth.currentUser);
+    return mf.enrolledFactors.slice().reduce(function(pr,f){return pr.then(function(){return mf.unenroll(f)})},Promise.resolve());
+  }).then(function(){TWO={};TWO_OPEN=false;flash('Two-step login is now off.');render()}).catch(function(e){
+    // Firebase may sign the person out after turning it off; they just sign in again with their password.
+    if(e&&e.code==='auth/user-token-expired'){TWO={};TWO_OPEN=false;LOGIN_NOTE='Two-step login is now off. Please sign in again.';return}
+    twoErr(e);
+  });
 }
 // ---------- member information form ----------
 // Everyone fills this in once, the first time they sign in (and people who
@@ -396,7 +545,7 @@ function renderDelPage(){
   $('#app').innerHTML='<div class="login"><img src="'+LOGO+'" alt="Elim International Ministries logo" style="width:100%;border-radius:14px;margin-bottom:12px"><div class="card"><h3>Delete my account</h3>'+
   (bishop?'<p>A Bishop account cannot be deleted here, so the church never loses its Bishop by mistake. First give the Bishop role to someone else on the People page, and ask them to change your role. Then you can delete your account.</p><button class="btn gold" style="width:100%" onclick="DEL_OPEN=false;render()">Go back</button>':
   '<p>This will permanently delete:</p><ul class="meta"><li>your sign-in, profile and member information form</li><li>your prayer requests and appointment requests</li><li>your department join requests</li><li>phone alerts on your devices</li></ul><p class="meta">Department plans, reports, Sunday team lists, calendar dates and board messages are church records and stay, but your name is removed from the app. This cannot be undone.</p>'+
-  '<label>Type your password to confirm</label><input id="dp" type="password" autocomplete="current-password">'+
+  '<label>Type your password to confirm</label><input id="dp" type="password" autocomplete="current-password">'+codeField('dcc')+
   '<label class="ck"><input type="checkbox" id="dc"><span>I understand my account will be deleted for good.</span></label>'+
   '<button class="btn" style="width:100%;background:var(--bad);color:#fff" onclick="doDeleteAccount()">Delete my account</button>'+
   '<p style="text-align:center;margin:12px 0 0"><a href="#" class="meta" onclick="DEL_OPEN=false;render();return false">Cancel</a></p>')+
@@ -410,7 +559,7 @@ function doDeleteAccount(){
   DELETING=true;l.style.color='var(--mut)';l.textContent='Deleting...';
   var db=FB.db;
   function mine(col){return FB.getDocs(FB.query(FB.collection(db,col),FB.where('by','==',uidv))).then(function(q){return Promise.all(q.docs.map(function(d){return FB.deleteDoc(d.ref)}))})}
-  FB.reauthenticateWithCredential(user,FB.EmailAuthProvider.credential(user.email,pw)).then(function(){
+  reauth(user,pw,($('#dcc')||{}).value).then(function(){
     // Stop listening first, so the app does not re-create the profile while it is being deleted.
     if(SELF){try{SELF()}catch(e){}SELF=null}if(PROF_UNSUB){try{PROF_UNSUB()}catch(e){}PROF_UNSUB=null}unsubAll();
     return forgetPush();
@@ -430,7 +579,7 @@ function doReset(){
   var em=$('#le').value.trim();if(!em){$('#lerr').textContent='Type your email above, then tap Forgot password.';return}
   FB.sendPasswordResetEmail(FB.auth,em).then(function(){$('#lerr').style.color='var(--ok)';$('#lerr').textContent='A reset link was sent to your email.'}).catch(showErr);
 }
-function logout(){WELCOMED=false;PW_OPEN=false;DEL_OPEN=false;INFO_OPEN=false;var w=document.getElementById('welc');if(w)w.remove();forgetPush().then(function(){FB.signOut(FB.auth)})}
+function logout(){WELCOMED=false;PW_OPEN=false;TWO_OPEN=false;TWO={};MFA_RES=null;DEL_OPEN=false;INFO_OPEN=false;var w=document.getElementById('welc');if(w)w.remove();forgetPush().then(function(){FB.signOut(FB.auth)})}
 function unsubAll(){UNSUBS.forEach(function(f){try{f()}catch(e){}});UNSUBS=[];SRC={}}
 function resetData(){['users','plans','reports','rosters','appts','prayers','news','joins','media','days','slots','compiled','bmsgs','flags','blocked','profs'].forEach(function(k){S[k]=[]})}
 function sortC(a){return a.sort(function(x,y){return (x.createdAt||0)-(y.createdAt||0)})}
@@ -509,17 +658,18 @@ function navFor(r){
 }
 function render(){
   if(S.me&&!S.myDoc){$('#app').innerHTML='<div class="login"><p class="empty">Loading...</p></div>';return}
-  var u=S.me?me():null;if(!u){renderLogin();return}
+  var u=S.me?me():null;if(!u){if(MFA_RES)renderCodePage();else renderLogin();return}
   if(weakFlag()){renderPwPage(true);return}
   if(S.myProf===undefined){$('#app').innerHTML='<div class="login"><p class="empty">Loading...</p></div>';return}
   // Keep what the person has typed: do not redraw the form while it is open.
   if(S.myProf===null||INFO_OPEN){if(!$('#mi_n'))renderInfoPage(S.myProf===null);return}
+  if(TWO_OPEN||twoMust(u)){if(!$('#tw_card'))renderTwoPage(twoMust(u));return}
   if(PW_OPEN){renderPwPage(false);return}
   if(DEL_OPEN){renderDelPage();return}
   var nav=navFor(u.role);
   if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];if(WANT_VIEW.split('-')[1])boardTab=WANT_VIEW.split('-')[1];WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   if(!nav.some(function(n){return n[0]===S.view})&&!(S.view==='minfo'&&can(u,'final')))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v10</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v11</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
   var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
   if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}
