@@ -724,7 +724,7 @@ VIEWS.info=function(u){
   visionMissionCard()+
   '<div class="card"><h3>Service times</h3><p class="meta">Sunday service: 09:00<br>Midweek prayer: Wednesday 18:00<br>Youth meeting: Friday 17:00<br><i>(Edit these with your real times.)</i></p></div>'+
   '<div class="card"><h3>Departments</h3><p>'+DEPTS.map(function(d){return '<span class="tag" style="margin:0 4px 6px 0">'+esc(d)+'</span>'}).join('')+'</p></div>'+
-  '<div class="card"><h3>Contact</h3><p class="meta">Add phone, email and address here.</p></div>'+'<div class="card"><h3>Follow us</h3>'+socialLinks()+'</div>'+joinCard2(u)+blockedCard()+myInfoCard()+'<div class="card"><h3>My account</h3><p class="meta">You can delete your account at any time.</p><button class="btn sm ghost" style="color:var(--bad)" onclick="DEL_OPEN=true;render()">Delete my account</button></div>'+legalLinks();
+  '<div class="card"><h3>Contact</h3><p>Email: <a href="mailto:elimministry311@gmail.com">elimministry311@gmail.com</a></p><p class="meta">Add phone and address here.</p></div>'+'<div class="card"><h3>Follow us</h3>'+socialLinks()+'</div>'+joinCard2(u)+blockedCard()+myInfoCard()+'<div class="card"><h3>My account</h3><p class="meta">You can delete your account at any time.</p><button class="btn sm ghost" style="color:var(--bad)" onclick="DEL_OPEN=true;render()">Delete my account</button></div>'+legalLinks();
 };
 function myJoins(){return S.joins.filter(function(j){return j.by===S.me})}
 function newJoins(u){return S.joins.filter(function(j){return j.status==='new'&&(u.role==='bishop'||j.dept===u.dept)}).length}
