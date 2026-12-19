@@ -7,7 +7,8 @@ rules_version = '2';
 //
 // Roles (set by the Bishop on the People page):
 //   member    - ordinary member
-//   leader    - department leader (action plans, reports, Sunday team)
+//   leader    - department leader (action plans, reports, Sunday team;
+//               can view every approved Sunday team)
 //   pastor    - can read plans, reports and Sunday teams
 //   commenter - reviewer who can comment
 //   reviewer  - reviewer who approves and sends to the Bishop
@@ -126,7 +127,8 @@ service cloud.firestore {
       allow delete: if isBishop();
     }
     match /rosters/{id} {
-      allow read: if workRead();
+      // Department leaders may also view approved Sunday teams of every department.
+      allow read: if workRead() || (isLeader() && resource.data.status == 'approved');
       allow create: if workCreate(id) && newData().people is list
         && (newData().get('file', null) == null
             || (newData().file is map && newData().file.data is string
