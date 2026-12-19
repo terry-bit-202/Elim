@@ -538,6 +538,20 @@ Recommended once, in Firebase:
 Later, when everyone uses the Netlify address, you can switch off the old
 GitHub Pages copy so there is only one address to protect.
 
+## 15. Department leaders can see approved Sunday teams
+
+Every department leader now has two tabs on the **Sunday team** page:
+
+- **My department** – the Sunday team form and their own submissions, as before.
+- **Approved teams** – every Sunday team the Bishop (or a reviewer) has **approved**, from all departments, newest Sunday first. Leaders can only look at these. They cannot change, approve, return or comment on them, and they do not see the review comments. Teams that are still waiting or were returned stay hidden from other leaders.
+
+### Step A – publish the new rules (needed)
+
+1. Open https://console.firebase.google.com, project **elim-app-224f8**, then **Firestore Database > Rules**.
+2. Delete everything there, paste in the whole contents of `firestore.rules` from this repository, and click **Publish**.
+
+Until you do this, the **Approved teams** tab stays empty for leaders. Nothing else is affected.
+
 ## Files in this repository
 
 | File | What it is |

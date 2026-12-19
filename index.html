@@ -607,6 +607,8 @@ function subscribeAll(u){
   ['plans','reports','rosters'].forEach(function(k){
     if(can(u,'read'))watch(C(db,k),k,'all');else if(u.role==='leader')watch(Q(C(db,k),W('by','==',S.me)),k,'mine');
   });
+  // Department leaders can also see (not change) every approved Sunday team.
+  if(!can(u,'read')&&u.role==='leader')watch(Q(C(db,'rosters'),W('status','==','approved')),'rosters','appr',function(e){console.warn(e)});
   if(can(u,'final'))watch(C(db,'appts'),'appts','all');
   else{watch(Q(C(db,'appts'),W('by','==',S.me)),'appts','by');if(can(u,'appt'))watch(Q(C(db,'appts'),W('to','==',S.me)),'appts','to')}
   watch(Q(C(db,'joins'),W('by','==',S.me)),'joins','mine');
@@ -669,7 +671,7 @@ function render(){
   var nav=navFor(u.role);
   if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];if(WANT_VIEW.split('-')[1])boardTab=WANT_VIEW.split('-')[1];WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   if(!nav.some(function(n){return n[0]===S.view})&&!(S.view==='minfo'&&can(u,'final')))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v13</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v14</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
   var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
   if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}
@@ -1012,10 +1014,12 @@ VIEWS.report=function(u){
   return h;
 };
 // ---------- SUNDAY TEAM ----------
-var rosterFile=null;
+var rosterFile=null,roTab='form';
 VIEWS.roster=function(u){
   var mine=S.rosters.filter(function(p){return p.by===u.id}).reverse();
-  var h='<div class="sheet">'+formHead('Sunday Team Form','People serving in church this Sunday')+'<div class="fbody">'+
+  var h='<h2>Sunday team</h2><div class="tabs"><button class="'+(roTab==='form'?'on':'')+'" onclick="roTab=\'form\';render()">My department</button><button class="'+(roTab==='appr'?'on':'')+'" onclick="roTab=\'appr\';render()">Approved teams</button></div>';
+  if(roTab==='appr')return h+approvedTeams();
+  h+='<div class="sheet">'+formHead('Sunday Team Form','People serving in church this Sunday')+'<div class="fbody">'+
   sec('1. Service')+
   '<div class="row"><div><label>Sunday date</label><input id="ro_d" type="date" value="'+nextSunday()+'"></div><div><label>Service</label><select id="ro_s"><option>All services</option><option>First service</option><option>Second service</option><option>Sunday school</option></select></div></div>'+
   '<label>Department</label>'+deptSelect('ro_dp',u.dept)+
@@ -1029,7 +1033,13 @@ VIEWS.roster=function(u){
   h+=mine.length?mine.map(function(p){return rosterCard(p,false)}).join(''):empty('No Sunday team forms submitted yet.');
   return h;
 };
-function rosterCard(p,review){
+// Approved Sunday teams of every department, newest Sunday first (view only).
+function approvedTeams(){
+  var l=S.rosters.filter(function(p){return p.status==='approved'}).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))||(b.createdAt||0)-(a.createdAt||0)});
+  var h='<p class="meta">Sunday teams approved by the Bishop, from all departments. You can only view them.</p>';
+  return h+(l.length?l.map(function(p){return rosterCard(p,false,true)}).join(''):empty('No approved Sunday teams yet.'));
+}
+function rosterCard(p,review,viewOnly){
   var h='<div class="card"><span class="tag '+esc(p.status)+'">'+esc(p.status)+'</span> <b>'+esc(p.dept||'Department')+'</b> · Sunday '+esc(p.date)+'<div class="meta">'+esc(p.service)+' · By '+esc(nameOf(p.by))+' · '+(p.people||[]).length+' people</div>';
   if((p.people||[]).length)h+='<table class="ptab">'+p.people.map(function(x){var n=typeof x==='string'?x:x.name,r=typeof x==='string'?'':x.role;return '<tr><td>'+esc(n)+'</td><td>'+esc(r)+'</td></tr>'}).join('')+'</table>';
   if(p.file){
@@ -1038,7 +1048,7 @@ function rosterCard(p,review){
     else if(/^data:image\/(png|jpe?g|gif|webp)[;,]/i.test(fd))h+='<img src="'+esc(fd)+'" alt="Attached form" style="max-width:100%;border:1px solid var(--line);border-radius:8px;margin-top:6px">';
     else h+='<a class="btn sm ghost" style="display:inline-block;text-decoration:none" href="'+esc(fd.replace(/^data:[^;,]*/,'data:application/octet-stream'))+'" download="'+esc(p.file.name)+'">Download '+esc(p.file.name)+'</a>';
   }
-  h+=commentsHtml(p);
+  if(!viewOnly)h+=commentsHtml(p);
   if(review)h+=reviewControls(p,'roster');
   return h+'</div>';
 }
