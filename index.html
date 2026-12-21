@@ -156,7 +156,7 @@ var DEPTS=['Ushers','Women','Development','Abayumbe','Prayer','Finance','Youth',
 // Bishop's app quietly moves people's departments to the new names.
 var OLD_DEPTS={'Choir & Worship':'Worship Team','Ushering & Protocol':'Ushers','Children':'Sunday School','Media':'Media Team','Finance & Welfare':'Finance'};
 function deptName(d){return (d&&OLD_DEPTS[d])||d}
-var ROLES={member:'Member',leader:'Department Leader',pastor:'Pastor (receives the final report)',commenter:'Reviewer (sees and comments)',reviewer:'Approver (approves or returns)',head:'Head reviewer (sends the final report)',senior:'Full access (like Bishop)',bishop:'Bishop'};
+var ROLES={member:'Member',leader:'Department Leader',pastor:'Pastor (receives the final report)',commenter:'Reviewer (approves plans and reports, sends the final report)',reviewer:'Approver (approves or returns)',head:'Head reviewer (approves, sends the final report)',senior:'Full access (like Bishop)',bishop:'Bishop'};
 var BOARDS={exec:'Executive Board',rep:'Representative Board'};
 function otherBoard(b){return b==='exec'?'rep':'exec'}
 var S={profs:[],myProf:undefined,flags:[],blocked:[],bmsgs:[],users:[],plans:[],reports:[],appts:[],prayers:[],rosters:[],news:[],joins:[],media:[],social:{},days:[],slots:[],compiled:[],roles:[],me:null,myDoc:null,view:'home'};
@@ -671,7 +671,7 @@ function render(){
   var nav=navFor(u.role);
   if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];if(WANT_VIEW.split('-')[1])boardTab=WANT_VIEW.split('-')[1];WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   if(!nav.some(function(n){return n[0]===S.view})&&!(S.view==='minfo'&&can(u,'final')))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v15</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v16</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
   var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
   if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}
@@ -919,7 +919,7 @@ function addRoster(){
 function rev(kind,id,action){
   var u=me(),col=kind==='plan'?'plans':kind==='report'?'reports':'rosters',p=S[col].find(function(x){return x.id===id});
   if(!p||!can(u,kind==='roster'?'tcomment':'comment'))return;
-  if(action!=='comment'&&!can(u,'approve'))return;
+  if(action!=='comment'&&!can(u,kind==='roster'?'tapprove':'approve'))return;
   var t=$('#fb_'+id).value.trim();
   if(action==='comment'&&!t){alert2('Write a comment first.');return}
   var upd={};
@@ -1086,15 +1086,16 @@ function itemBody(p,kind){
 function can(u,a){var r=u.role;
   if(a==='final')return r==='bishop'||r==='senior';
   // First step: plans, reports and Sunday teams from departments are reviewed
-  // by the head reviewer, the approver and the commenting reviewer. Only the
-  // approver approves; Sunday teams stay with the head reviewer and approver.
-  if(a==='approve')return r==='reviewer';
+  // by the head reviewer, the approver and the commenting reviewer. The head
+  // reviewer and the approver approve; Sunday teams stay with the head reviewer and approver.
+  if(a==='approve')return r==='reviewer'||r==='head'||r==='commenter';
+  if(a==='tapprove')return r==='reviewer'||r==='head';
   if(a==='comment')return r==='reviewer'||r==='commenter'||r==='head';
   if(a==='tcomment')return r==='reviewer'||r==='head';
   if(a==='work')return r==='bishop'||r==='senior'||r==='reviewer'||r==='commenter'||r==='head';
   if(a==='teams')return r==='bishop'||r==='senior'||r==='reviewer'||r==='head';
-  // Second step: only the head reviewer sends the final report to the receivers.
-  if(a==='send')return r==='head';
+  // Second step: the head reviewer and the reviewer send the final report to the receivers.
+  if(a==='send')return r==='head'||r==='commenter';
   if(a==='finrep')return r==='bishop'||r==='senior'||r==='reviewer'||r==='commenter'||r==='head'||r==='pastor'||!!u.fin;
   if(a==='viewall')return r==='bishop'||r==='senior'||r==='reviewer'||r==='commenter';
   if(a==='conf')return r==='bishop'||r==='senior'||!!u.conf;
@@ -1110,8 +1111,8 @@ function commentsHtml(p){
 function reviewControls(p,kind){
   var u=me();if(!can(u,kind==='roster'?'tcomment':'comment'))return '';
   var h='<textarea id="fb_'+sid(p.id)+'" placeholder="Write a comment..." style="margin-top:10px;min-height:56px"></textarea><button class="btn sm ghost" onclick="rev(\''+kind+'\',\''+sid(p.id)+'\',\'comment\')">Add comment</button>';
-  if(can(u,'approve'))h+='<button class="btn sm ok" onclick="rev(\''+kind+'\',\''+sid(p.id)+'\',\'approved\')">Approve</button><button class="btn sm bad" onclick="rev(\''+kind+'\',\''+sid(p.id)+'\',\'returned\')">Return for changes</button>';
-  else h+='<div class="meta" style="margin-top:6px">Your comment is seen by the approver'+(approverNames()?' ('+esc(approverNames())+')':'')+', who approves or returns it.</div>';
+  if(can(u,kind==='roster'?'tapprove':'approve'))h+='<button class="btn sm ok" onclick="rev(\''+kind+'\',\''+sid(p.id)+'\',\'approved\')">Approve</button><button class="btn sm bad" onclick="rev(\''+kind+'\',\''+sid(p.id)+'\',\'returned\')">Return for changes</button>';
+  else h+='<div class="meta" style="margin-top:6px">Your comment is seen by the approvers'+(approverNames()?' ('+esc(approverNames())+')':'')+', who approves or returns it.</div>';
   return h;
 }
 var revTab='plans',revShow='all';
@@ -1119,7 +1120,7 @@ var revTab='plans',revShow='all';
 function revFilter(l){return revShow==='all'?l:l.filter(function(p){return revShow==='wait'?p.status==='submitted':p.status===revShow})}
 function revFilterBar(){return '<div class="tabs" style="margin-bottom:10px">'+[['all','All'],['wait','Waiting'],['approved','Approved'],['returned','Returned']].map(function(t){return '<button class="'+(revShow===t[0]?'on':'')+'" onclick="revShow=\''+t[0]+'\';render()">'+t[1]+'</button>'}).join('')+'</div>'}
 function namesWith(f){return S.users.filter(f).map(function(x){return x.name}).join(', ')}
-function approverNames(){return namesWith(function(x){return x.role==='reviewer'})}
+function approverNames(){return namesWith(function(x){return x.role==='reviewer'||x.role==='head'||x.role==='commenter'})}
 function receiverNames(){return namesWith(function(x){return x.role==='bishop'||x.role==='senior'||x.role==='pastor'||x.fin})}
 function revTabs(u){
   var t=[];
@@ -1251,7 +1252,7 @@ function compiledTab(u){
   if(can(u,'send')){
     var ap=approvedReports(cmpMonth),pl=approvedPlans(cmpMonth),have=ap.map(function(r){return r.dept}),miss=DEPTS.filter(function(d){return have.indexOf(d)<0}),rc=receiverNames();
     h+='<div class="card"><h3>Send the final report</h3><p class="meta">Combines every approved report and action plan from all departments for the month.</p><label>Month</label><input type="month" id="cm_m" value="'+cmpMonth+'" onchange="cmpMonth=this.value;render()"><p class="meta"><b>'+ap.length+'</b> of '+DEPTS.length+' departments have an approved report. <b>'+pl.length+'</b> approved action plans cover this month.'+(miss.length?'<br>Reports still missing: '+miss.map(esc).join(', ')+'.':'')+'</p><p class="meta">It goes to: <b>'+(rc?esc(rc):'nobody yet (the Bishop sets this on the People page)')+'</b></p><button class="btn gold" onclick="compileMonth()"'+(ap.length||pl.length?'':' disabled')+'>Combine and send</button></div>';
-  }else h+='<p class="meta">Final reports are sent by the head reviewer'+(namesWith(function(x){return x.role==='head'})?' ('+esc(namesWith(function(x){return x.role==='head'}))+')':'')+'. They combine all approved reports and action plans.</p>';
+  }else h+='<p class="meta">Final reports are sent by '+(namesWith(function(x){return x.role==='head'||x.role==='commenter'})?esc(namesWith(function(x){return x.role==='head'||x.role==='commenter'})):'the head reviewer')+'. They combine all approved reports and action plans.</p>';
   var l=S.compiled.slice().reverse();
   h+=l.length?l.map(function(c){return compiledCard(c,u)}).join(''):empty('No final report yet.');
   return h;
@@ -1489,7 +1490,7 @@ VIEWS.bible=function(u){
 };
 VIEWS.people=function(){
   var h=flagsCard()+'<h2>People &amp; roles</h2><p class="meta">Assign roles so each person sees the right tools.</p>'+
-  '<div class="note" style="margin:0 0 12px"><b>How plans, reports and Sunday teams are reviewed</b><br>1. Department leaders send them.<br>2. The <b>Head reviewer</b>, the <b>Approver</b> and the <b>Reviewer (sees and comments)</b> see them first. Only the Approver approves or returns them.<br>3. Sunday teams stay with the Head reviewer and the Approver.<br>4. Only the Head reviewer sends the final report (all approved reports and action plans) to the Bishop, the Pastors who receive the final report, and anyone ticked "Receives the final report".</div>';
+  '<div class="note" style="margin:0 0 12px"><b>How plans, reports and Sunday teams are reviewed</b><br>1. Department leaders send them.<br>2. The <b>Head reviewer</b>, the <b>Approver</b> and the <b>Reviewer</b> see them first. All three can approve or return plans and reports.<br>3. Sunday teams stay with the Head reviewer and the Approver.<br>4. The Head reviewer and the Reviewer send the final report (all approved reports and action plans) to the Bishop, the Pastors who receive the final report, and anyone ticked "Receives the final report".</div>';
   h+=S.users.map(function(x){return '<div class="card"><b>'+esc(x.name)+'</b><div class="row"><div><label>Role</label><select onchange="setRole(\''+sid(x.id)+'\',this.value)">'+Object.keys(ROLES).map(function(r){return '<option value="'+r+'"'+(x.role===r?' selected':'')+'>'+ROLES[r]+'</option>'}).join('')+'</select></div><div><label>Department</label><select onchange="setDept(\''+sid(x.id)+'\',this.value)"><option value="">-</option>'+DEPTS.map(function(d){return '<option'+(x.dept===d?' selected':'')+'>'+esc(d)+'</option>'}).join('')+'</select></div></div>'+boardSelect(x)+(x.role==='bishop'||x.role==='senior'?'':'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.conf?' checked':'')+' onchange="setConf(\''+sid(x.id)+'\',this.checked)">Can see confidential pastoral items (appointments, private prayers)</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.book||x.conf?' checked':'')+(x.conf?' disabled':'')+' onchange="setBook(\''+sid(x.id)+'\',this.checked)">Members can book appointments with this person</label>')+(x.role==='bishop'||x.role==='senior'||x.role==='pastor'?'':'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.fin?' checked':'')+' onchange="setFin(\''+sid(x.id)+'\',this.checked)">Receives the final report (for example the secretary of the Representative Board)</label>')+'</div>'}).join('');
   h+=minfoCard(me())+backupCard();
   return h;
