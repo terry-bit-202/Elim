@@ -586,6 +586,24 @@ These rules also fix an old mistake that blocked the **first** comment on a plan
 
 On the **People** page (Bishop): Pastor Kremers → Head reviewer, Simon → Approver, Rutzimbisha → Reviewer (sees and comments), Pastor Felix → Pastor (receives the final report), and tick **Receives the final report** for Fidel.
 
+## 17. Action plans in 4-month periods from January 2027
+
+**What changed**
+
+- An action plan now always covers **4 months**. Each year has three plan
+  periods: **January to April**, **May to August** and **September to
+  December**. The first period is January to April 2027.
+- On the Action Plan page the leader picks the period from a list (the
+  current period and the next two). Every activity's date must be inside it.
+  The limit of 3 activities per month and one department per day stays the same.
+- Leaders can send plans from **27 December 2026**. Before that the Submit
+  button is greyed out with a short note.
+- Old test plans from 2026 are still shown as before.
+
+**What you need to do:** nothing in Firebase. The rules did not change.
+
+---
+
 ## Files in this repository
 
 | File | What it is |

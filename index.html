@@ -791,11 +791,17 @@ function addPrayer(){
   var t=$('#pr_t').value.trim();if(!t){alert2('Please write your request.');return}
   put(FB.setDoc(FB.doc(FB.db,'prayers',newId('prayers')),{by:S.me,text:t,priv:$('#pr_p').checked,date:new Date().toISOString().slice(0,10),status:'new',createdAt:Date.now()}),'Prayer request sent. We are praying with you.');
 }
-var MAXACT=3,MAXMONTHS=3;
-// An action plan can cover 1, 2 or 3 months, starting from the month chosen.
+var MAXACT=3,PLANLEN=4,PLAN_START='2027-01',PLAN_OPEN='2026-12-27';
+function plansOpen(){return todayISO()>=PLAN_OPEN}
+// From January 2027 a year has three action plan periods of 4 months each:
+// January-April, May-August and September-December.
 function addMon(ym,n){var y=+ym.slice(0,4),m=+ym.slice(5,7)-1+n;y+=Math.floor(m/12);m=((m%12)+12)%12;return y+'-'+(m<9?'0':'')+(m+1)}
 function lastDay(ym){var d=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate();return ym+'-'+(d<10?'0':'')+d}
-var PLP={m:new Date().toISOString().slice(0,7),n:1};
+function periodStart(ym){var m=+ym.slice(5,7),s=m<=4?1:m<=8?5:9;return ym.slice(0,4)+'-0'+s}
+// The periods a leader can plan for now: the current one (or January 2027 if
+// that has not started yet) and the next two.
+function planPeriods(){var cm=new Date().toISOString().slice(0,7),s=periodStart(cm<PLAN_START?PLAN_START:cm),out=[];for(var k=0;k<3;k++)out.push(addMon(s,PLANLEN*k));return out}
+var PLP={m:planPeriods()[0],n:PLANLEN};
 function plRange(){return [PLP.m+'-01',lastDay(addMon(PLP.m,PLP.n-1))]}
 function planEnd(p){return p.upto||p.month}
 function planPeriod(p){return planEnd(p)!==p.month?monthLabel(p.month)+' to '+monthLabel(planEnd(p)):monthLabel(p.month)}
@@ -807,12 +813,13 @@ function plTotal(){var t=0;ROWS.pl.forEach(function(r){var c=money(r.c);if(!isNa
   if(e){var sp=fundSplit(ROWS.pl);e.innerHTML='Total cost of all activities: '+esc(eur(t))+'<div class="meta" style="font-weight:400">Paid by the people: '+esc(eur(sp.people))+' · Church support: '+esc(eur(sp.church))+(sp.none?' · Not chosen yet: '+esc(eur(sp.none)):'')+'</div>'}
   return t}
 function plPeriodChange(){
-  var m=$('#pl_m').value,n=+$('#pl_n').value||1,cm=new Date().toISOString().slice(0,7);
-  if(!/^\d{4}-\d{2}$/.test(m)||m<cm){m=cm;$('#pl_m').value=m;alert2('The plan cannot start in a past month.')}
-  PLP={m:m,n:Math.min(MAXMONTHS,Math.max(1,n))};
+  var m=$('#pl_m').value,ps=planPeriods();
+  if(ps.indexOf(m)<0){m=ps[0];$('#pl_m').value=m}
+  PLP={m:m,n:PLANLEN};
   var rg=plRange(),out=[];
   ROWS.pl.forEach(function(r){if(r.d&&(r.d<rg[0]||r.d>rg[1])){out.push(r.d);r.d=''}});
   refreshRows('pl');$('#pl_per').textContent=planPeriod({month:PLP.m,upto:addMon(PLP.m,PLP.n-1)});
+  var bk=$('#pl_booked');if(bk)bk.outerHTML=bookedCard();
   if(out.length)alert2('Some dates were outside the new period and were cleared: '+out.join(', '));
 }
 function monthOf(d){return String(d||'').slice(0,7)}
@@ -835,8 +842,8 @@ function dateCheck(i,el){
 }
 function bookedCard(){
   var cm=new Date().toISOString().slice(0,7),ms={};
-  for(var k=0;k<MAXMONTHS;k++)ms[addMon(cm,k)]=1;S.days.forEach(function(d){if(d.month>=cm)ms[d.month]=1});
-  var h='<div class="card"><h3>Booked dates</h3><p class="meta">Each day can be used by one department only, and only '+MAXACT+' activities are allowed per month.</p>';
+  for(var k=0;k<PLANLEN;k++)ms[addMon(PLP.m,k)]=1;S.days.forEach(function(d){if(d.month>=cm&&d.month>=PLP.m&&d.month<=addMon(PLP.m,PLANLEN-1))ms[d.month]=1});
+  var h='<div class="card" id="pl_booked"><h3>Booked dates</h3><p class="meta">Each day can be used by one department only, and only '+MAXACT+' activities are allowed per month.</p>';
   Object.keys(ms).sort().forEach(function(m){
     var l=S.days.filter(function(d){return d.month===m}).sort(function(a,b){return a.date<b.date?-1:1}),left=freeSlots(m).length;
     h+='<div class="dsec"><b>'+monthLabel(m)+'</b> <span class="tag '+(left?'approved':'returned')+'">'+(left?left+' of '+MAXACT+' free':'full')+'</span>'+(l.length?l.map(function(d){return '<div class="meta" style="margin:4px 0">'+esc(d.date)+' · <b>'+esc(d.dept)+'</b> · '+esc(d.act||'')+'</div>'}).join(''):'<div class="meta">No activities booked yet.</div>')+'</div>';
@@ -854,8 +861,9 @@ function addPlan(){
   if(!chk('pl_d','Please choose your department.'))return;
   var rows=ROWS.pl.filter(function(r){return r.a.trim()});
   if(!rows.length){alert2('Add at least one activity.');return}
-  var rg=plRange(),cm=new Date().toISOString().slice(0,7);
-  if(PLP.m<cm){alert2('The plan cannot start in a past month.');return}
+  if(!plansOpen()){alert2('Action plans for 2027 can be sent from 27 December 2026.');return}
+  var rg=plRange();
+  if(planPeriods().indexOf(PLP.m)<0||PLP.n!==PLANLEN){alert2('Please choose one of the 4-month periods.');return}
   var cnt={},seen={},total=0,items=[];
   for(var i=0;i<rows.length;i++){
     var r=rows[i],cost=money(r.c);
@@ -969,11 +977,12 @@ function chk(id,msg){var el=$('#'+id);if(!el.value.trim()){el.style.borderColor=
 // ---------- ACTION PLAN ----------
 VIEWS.plan=function(u){
   var mine=S.plans.filter(function(p){return p.by===u.id}).reverse();
-  var cm=new Date().toISOString().slice(0,7);if(PLP.m<cm)PLP.m=cm;
-  var h='<div class="sheet">'+formHead('Action Plan','What your department will do in the next 1 to '+MAXMONTHS+' months')+'<div class="fbody">'+
+  var ps=planPeriods();if(ps.indexOf(PLP.m)<0)PLP={m:ps[0],n:PLANLEN};
+  var h='<div class="sheet">'+formHead('Action Plan','What your department will do in the next 4 months')+'<div class="fbody">'+
   sec('1. Department')+
   '<label>Department</label>'+deptSelect('pl_d',u.dept)+
-  '<div class="row"><div><label>Starting month</label><input id="pl_m" type="month" min="'+cm+'" value="'+PLP.m+'" onchange="plPeriodChange()"></div><div><label>Plan covers</label><select id="pl_n" onchange="plPeriodChange()">'+[1,2,3].map(function(n){return '<option value="'+n+'"'+(PLP.n===n?' selected':'')+'>'+n+(n===1?' month':' months')+'</option>'}).join('')+'</select></div></div>'+
+  '<label>Plan period (4 months)</label><select id="pl_m" onchange="plPeriodChange()">'+ps.map(function(m){return '<option value="'+m+'"'+(PLP.m===m?' selected':'')+'>'+esc(planPeriod({month:m,upto:addMon(m,PLANLEN-1)}))+'</option>'}).join('')+'</select>'+
+  '<p class="meta">Each year has three plan periods: January to April, May to August, and September to December. Plans start from January 2027.</p>'+
   '<p class="meta">Period: <b id="pl_per">'+planPeriod({month:PLP.m,upto:addMon(PLP.m,PLP.n-1)})+'</b></p>'+
   '<label>Prepared by</label><input value="'+esc(u.name)+'" disabled>'+
   sec('2. Goals')+
@@ -983,7 +992,8 @@ VIEWS.plan=function(u){
   '<div class="ptot" id="pl_tot"></div>'+
   sec('4. Resources')+
   '<label>Support needed from leadership</label><textarea id="pl_s" placeholder="Anything you need from the pastors or bishop"></textarea>'+
-  '<button class="btn gold" style="width:100%;margin-top:18px" onclick="addPlan()">Submit action plan</button></div></div>'+
+  (plansOpen()?'':'<p class="meta" style="margin-top:18px"><b>You can send action plans for 2027 from 27 December 2026.</b> You can look at the form and the booked dates now.</p>')+
+  '<button class="btn gold" style="width:100%;margin-top:18px" onclick="addPlan()"'+(plansOpen()?'':' disabled')+'>Submit action plan</button></div></div>'+
   '<h3>My submitted plans</h3>';
   h=bookedCard()+h;
   h+=mine.length?mine.map(function(p){return itemCard(p,'plan')}).join(''):empty('No plans submitted yet.');
