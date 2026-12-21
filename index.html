@@ -156,7 +156,7 @@ var DEPTS=['Ushers','Women','Development','Abayumbe','Prayer','Finance','Youth',
 // Bishop's app quietly moves people's departments to the new names.
 var OLD_DEPTS={'Choir & Worship':'Worship Team','Ushering & Protocol':'Ushers','Children':'Sunday School','Media':'Media Team','Finance & Welfare':'Finance'};
 function deptName(d){return (d&&OLD_DEPTS[d])||d}
-var ROLES={member:'Member',leader:'Department Leader',pastor:'Pastor',commenter:'Reviewer (comments)',senior:'Full access (like Bishop)',reviewer:'Reviewer (approves, sends to Bishop)',bishop:'Bishop'};
+var ROLES={member:'Member',leader:'Department Leader',pastor:'Pastor (receives the final report)',commenter:'Reviewer (sees and comments)',reviewer:'Approver (approves or returns)',head:'Head reviewer (sends the final report)',senior:'Full access (like Bishop)',bishop:'Bishop'};
 var BOARDS={exec:'Executive Board',rep:'Representative Board'};
 function otherBoard(b){return b==='exec'?'rep':'exec'}
 var S={profs:[],myProf:undefined,flags:[],blocked:[],bmsgs:[],users:[],plans:[],reports:[],appts:[],prayers:[],rosters:[],news:[],joins:[],media:[],social:{},days:[],slots:[],compiled:[],roles:[],me:null,myDoc:null,view:'home'};
@@ -600,15 +600,15 @@ function subscribeAll(u){
   watch(C(db,'media'),'media','all');
   watch(C(db,'days'),'days','all');
   watch(C(db,'slots'),'slots','all');
-  if(can(u,'read'))watch(C(db,'compiled'),'compiled','all');
+  if(can(u,'finrep'))watch(C(db,'compiled'),'compiled','all');
   if(can(u,'final'))watch(C(db,'profiles'),'profs','all',function(e){console.warn(e)});
   UNSUBS.push(FB.onSnapshot(FB.doc(db,'meta','social'),function(s){S.social=(s.exists()&&s.data())||{};refresh()},showErr));
   UNSUBS.push(FB.onSnapshot(FB.doc(db,'meta','roles'),function(s){S.roles=(s.exists()&&s.data().list)||[];refresh()},showErr));
   ['plans','reports','rosters'].forEach(function(k){
-    if(can(u,'read'))watch(C(db,k),k,'all');else if(u.role==='leader')watch(Q(C(db,k),W('by','==',S.me)),k,'mine');
+    if(can(u,k==='rosters'?'teams':'work'))watch(C(db,k),k,'all');else if(u.role==='leader')watch(Q(C(db,k),W('by','==',S.me)),k,'mine');
   });
   // Department leaders can also see (not change) every approved Sunday team.
-  if(!can(u,'read')&&u.role==='leader')watch(Q(C(db,'rosters'),W('status','==','approved')),'rosters','appr',function(e){console.warn(e)});
+  if(!can(u,'teams')&&u.role==='leader')watch(Q(C(db,'rosters'),W('status','==','approved')),'rosters','appr',function(e){console.warn(e)});
   if(can(u,'final'))watch(C(db,'appts'),'appts','all');
   else{watch(Q(C(db,'appts'),W('by','==',S.me)),'appts','by');if(can(u,'appt'))watch(Q(C(db,'appts'),W('to','==',S.me)),'appts','to')}
   watch(Q(C(db,'joins'),W('by','==',S.me)),'joins','mine');
@@ -654,7 +654,7 @@ function navFor(r){
   var base=[['home','⌂','Home',S.view==='home'?0:newNews()],['media','🎧',tabName(),newMedia()],['bible','📖','Bible'],['info','ℹ','Ministry'],['appt','📅','Appointments'],['prayer','🙏','Prayer']];
   if(r==='leader')base.push(['plan','📝','Action plan'],['report','📊','Reports'],['roster','👥','Sunday team'],['members','🤝','New members',newJoins(u)]);
   if(BOARDS[u.board])base.splice(1,0,['boards','🏛','Boards',S.view==='boards'?0:newBoardMsgs(u)]);
-  if(can(u,'read')||can(u,'conf')||can(u,'appt'))base.push(['review','✔','Review']);
+  if(can(u,'work')||can(u,'finrep')||can(u,'conf')||can(u,'appt'))base.push(['review','✔','Review']);
   if(can(u,'admin'))base.push(['members','🤝','Members',newJoins(u)],['news','📢','Announce'],['people','👥','People']);
   return base;
 }
@@ -671,7 +671,7 @@ function render(){
   var nav=navFor(u.role);
   if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];if(WANT_VIEW.split('-')[1])boardTab=WANT_VIEW.split('-')[1];WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   if(!nav.some(function(n){return n[0]===S.view})&&!(S.view==='minfo'&&can(u,'final')))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v14</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v15</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
   var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
   if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}
@@ -697,9 +697,9 @@ function visionHomeCard(){
 VIEWS.home=function(u){
   var h='<div class="hero"><h2>Welcome, '+esc(u.name.split(' ')[0])+'</h2><p>Grow in faith, serve with joy, stay connected.</p></div>'+xmasCard()+visionHomeCard()+votdCard();
   var tiles=[];
-  if(can(u,'read')){
-    tiles.push([S.compiled.filter(function(c){return c.status==='sent'}).length,'Monthly packs awaiting final approval'],[S.plans.filter(function(p){return p.status==='submitted'}).length,'Plans to review'],[S.reports.filter(function(p){return p.status==='submitted'}).length,'Reports to review'],[S.rosters.filter(function(p){return p.status==='submitted'}).length,'Sunday teams to review']);
-  }
+  if(can(u,'finrep'))tiles.push([S.compiled.filter(function(c){return c.status==='sent'}).length,'Final reports awaiting final approval']);
+  if(can(u,'work'))tiles.push([S.plans.filter(function(p){return p.status==='submitted'}).length,'Plans to review'],[S.reports.filter(function(p){return p.status==='submitted'}).length,'Reports to review']);
+  if(can(u,'teams'))tiles.push([S.rosters.filter(function(p){return p.status==='submitted'}).length,'Sunday teams to review']);
   if(can(u,'appt')){
     tiles.push([S.appts.filter(function(a){return a.status==='pending'&&(can(u,'final')||a.to===u.id)}).length,'Appointment requests']);
     if(can(u,'conf'))tiles.push([S.prayers.filter(function(a){return a.status==='new'}).length,'New prayer requests']);
@@ -910,7 +910,7 @@ function addRoster(){
 }
 function rev(kind,id,action){
   var u=me(),col=kind==='plan'?'plans':kind==='report'?'reports':'rosters',p=S[col].find(function(x){return x.id===id});
-  if(!p||!can(u,'comment'))return;
+  if(!p||!can(u,kind==='roster'?'tcomment':'comment'))return;
   if(action!=='comment'&&!can(u,'approve'))return;
   var t=$('#fb_'+id).value.trim();
   if(action==='comment'&&!t){alert2('Write a comment first.');return}
@@ -925,6 +925,7 @@ function addNews(){var t=$('#nw_t').value.trim(),b=$('#nw_b').value.trim();if(!t
 function delNews(id){put(FB.deleteDoc(FB.doc(FB.db,'news',id)))}
 function setRole(id,r){if(id===S.me&&r!=='bishop'&&!confirm('You are about to remove your own Bishop access. You will no longer be able to manage people. Continue?')){render();return}FB.updateDoc(FB.doc(FB.db,'users',id),{role:r}).catch(showErr)}
 function setConf(id,v){FB.updateDoc(FB.doc(FB.db,'users',id),{conf:v}).catch(showErr)}
+function setFin(id,v){FB.updateDoc(FB.doc(FB.db,'users',id),{fin:v}).catch(showErr)}
 function setBook(id,v){FB.updateDoc(FB.doc(FB.db,'users',id),{book:v}).catch(showErr)}
 function setDept(id,d){FB.updateDoc(FB.doc(FB.db,'users',id),{dept:d}).catch(showErr)}
 
@@ -1036,7 +1037,7 @@ VIEWS.roster=function(u){
 // Approved Sunday teams of every department, newest Sunday first (view only).
 function approvedTeams(){
   var l=S.rosters.filter(function(p){return p.status==='approved'}).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))||(b.createdAt||0)-(a.createdAt||0)});
-  var h='<p class="meta">Sunday teams approved by the Bishop, from all departments. You can only view them.</p>';
+  var h='<p class="meta">Sunday teams approved, from all departments. You can only view them.</p>';
   return h+(l.length?l.map(function(p){return rosterCard(p,false,true)}).join(''):empty('No approved Sunday teams yet.'));
 }
 function rosterCard(p,review,viewOnly){
@@ -1061,20 +1062,33 @@ function actsTable(p){
   return h;
 }
 function itemCard(p,kind,review){
-  var body=kind==='plan'?line('Goals',p.goals)+(Array.isArray(p.items)?actsTable(p):line('Activities',p.acts)+line('Budget',eur(p.budget)))+line(Array.isArray(p.items)&&p.items.some(function(r){return r.e!=null&&r.e!==''})?'Expected attendance (all activities)':'Expected attendance',p.exp)+line('Support needed',p.support):
-    line('Accomplished',p.done)+line('Attendance',p.att)+line('New people',p.nw)+line('Challenges',p.chal)+line('Income',eur(p.inc))+line('Expenses',eur(p.exp))+line('Next month',p.next);
+  var body=itemBody(p,kind);
   var h='<div class="card"><span class="tag '+esc(p.status)+'">'+esc(p.status)+'</span> <b>'+esc(p.dept||'Department')+'</b> · '+(kind==='plan'?planPeriod(p):monthLabel(p.month))+'<div class="meta">By '+esc(nameOf(p.by))+'</div>'+body;
   h+=commentsHtml(p);
   if(review)h+=reviewControls(p,kind);
   return h+'</div>';
 }
+function itemBody(p,kind){
+  return kind==='plan'?line('Goals',p.goals)+(Array.isArray(p.items)?actsTable(p):line('Activities',p.acts)+line('Budget',eur(p.budget)))+line(Array.isArray(p.items)&&p.items.some(function(r){return r.e!=null&&r.e!==''})?'Expected attendance (all activities)':'Expected attendance',p.exp)+line('Support needed',p.support):
+    line('Accomplished',p.done)+line('Attendance',p.att)+line('New people',p.nw)+line('Challenges',p.chal)+line('Income',eur(p.inc))+line('Expenses',eur(p.exp))+line('Next month',p.next);
+}
 // ---------- permissions ----------
 function can(u,a){var r=u.role;
   if(a==='final')return r==='bishop'||r==='senior';
-  if(a==='approve')return r==='bishop'||r==='senior'||r==='reviewer';
-  if(a==='comment'||a==='viewall')return r==='bishop'||r==='senior'||r==='reviewer'||r==='commenter';
+  // First step: plans, reports and Sunday teams from departments are reviewed
+  // by the head reviewer, the approver and the commenting reviewer. Only the
+  // approver approves; Sunday teams stay with the head reviewer and approver.
+  if(a==='approve')return r==='reviewer';
+  if(a==='comment')return r==='reviewer'||r==='commenter'||r==='head';
+  if(a==='tcomment')return r==='reviewer'||r==='head';
+  if(a==='work')return r==='bishop'||r==='senior'||r==='reviewer'||r==='commenter'||r==='head';
+  if(a==='teams')return r==='bishop'||r==='senior'||r==='reviewer'||r==='head';
+  // Second step: only the head reviewer sends the final report to the receivers.
+  if(a==='send')return r==='head';
+  if(a==='finrep')return r==='bishop'||r==='senior'||r==='reviewer'||r==='commenter'||r==='head'||r==='pastor'||!!u.fin;
+  if(a==='viewall')return r==='bishop'||r==='senior'||r==='reviewer'||r==='commenter';
   if(a==='conf')return r==='bishop'||r==='senior'||!!u.conf;
-  if(a==='read')return r==='bishop'||r==='senior'||r==='reviewer'||r==='commenter'||r==='pastor';
+  if(a==='read')return r==='bishop'||r==='senior'||r==='reviewer'||r==='commenter'||r==='pastor'||r==='head';
   if(a==='appt')return r==='bishop'||r==='senior'||!!u.conf||!!u.book;
   if(a==='admin')return r==='bishop';
   return false}
@@ -1084,16 +1098,24 @@ function commentsHtml(p){
   return h;
 }
 function reviewControls(p,kind){
-  var u=me();if(!can(u,'comment'))return '';
+  var u=me();if(!can(u,kind==='roster'?'tcomment':'comment'))return '';
   var h='<textarea id="fb_'+sid(p.id)+'" placeholder="Write a comment..." style="margin-top:10px;min-height:56px"></textarea><button class="btn sm ghost" onclick="rev(\''+kind+'\',\''+sid(p.id)+'\',\'comment\')">Add comment</button>';
   if(can(u,'approve'))h+='<button class="btn sm ok" onclick="rev(\''+kind+'\',\''+sid(p.id)+'\',\'approved\')">Approve</button><button class="btn sm bad" onclick="rev(\''+kind+'\',\''+sid(p.id)+'\',\'returned\')">Return for changes</button>';
-  else h+='<div class="meta" style="margin-top:6px">Your comment goes to the Bishop before the final decision.</div>';
+  else h+='<div class="meta" style="margin-top:6px">Your comment is seen by the approver'+(approverNames()?' ('+esc(approverNames())+')':'')+', who approves or returns it.</div>';
   return h;
 }
-var revTab='plans';
+var revTab='plans',revShow='all';
+// Show all, only the ones waiting for a decision, or only the approved ones.
+function revFilter(l){return revShow==='all'?l:l.filter(function(p){return revShow==='wait'?p.status==='submitted':p.status===revShow})}
+function revFilterBar(){return '<div class="tabs" style="margin-bottom:10px">'+[['all','All'],['wait','Waiting'],['approved','Approved'],['returned','Returned']].map(function(t){return '<button class="'+(revShow===t[0]?'on':'')+'" onclick="revShow=\''+t[0]+'\';render()">'+t[1]+'</button>'}).join('')+'</div>'}
+function namesWith(f){return S.users.filter(f).map(function(x){return x.name}).join(', ')}
+function approverNames(){return namesWith(function(x){return x.role==='reviewer'})}
+function receiverNames(){return namesWith(function(x){return x.role==='bishop'||x.role==='senior'||x.role==='pastor'||x.fin})}
 function revTabs(u){
   var t=[];
-  if(can(u,'read'))t.push(['plans','Plans'],['reports','Reports'],['rosters','Sunday teams'],['compiled','Monthly pack']);
+  if(can(u,'work'))t.push(['plans','Plans'],['reports','Reports']);
+  if(can(u,'teams'))t.push(['rosters','Sunday teams']);
+  if(can(u,'finrep'))t.push(['compiled','Final report']);
   if(can(u,'appt'))t.push(['appts','Appointments']);
   if(can(u,'conf')||can(u,'viewall'))t.push(['prayers','Prayer']);
   return t;
@@ -1104,11 +1126,11 @@ VIEWS.review=function(u){
   var h='<h2>Review <button class="btn sm ghost" style="float:right;margin:0" onclick="window.print()">Print</button></h2><div class="tabs" style="overflow-x:auto">'+tabs.map(function(t){return '<button class="'+(revTab===t[0]?'on':'')+'" onclick="revTab=\''+t[0]+'\';render()">'+t[1]+'</button>'}).join('')+'</div>';
   if(!tabs.length)return h+empty('Nothing to review.');
   if(!can(u,'conf'))h+='<div class="note" style="margin:0 0 12px">Private prayer requests and appointments addressed to other pastors are not shown to you.</div>';
-  if(revTab==='plans'){var l=S.plans.slice().reverse();h+=l.length?l.map(function(p){return itemCard(p,'plan',p.status==='submitted')}).join(''):empty('No action plans yet.')}
-  if(revTab==='reports'){var l2=S.reports.slice().reverse();h+=l2.length?l2.map(function(p){return itemCard(p,'report',p.status==='submitted')}).join(''):empty('No reports yet.')}
-  if(revTab==='rosters'){var l5=S.rosters.slice().reverse();h+=l5.length?l5.map(function(p){return rosterCard(p,p.status==='submitted')}).join(''):empty('No Sunday team forms yet.')}
+  if(revTab==='plans'&&can(u,'work')){var l=revFilter(S.plans.slice().reverse());h+=revFilterBar()+(l.length?l.map(function(p){return itemCard(p,'plan',p.status==='submitted')}).join(''):empty('No action plans here.'))}
+  if(revTab==='reports'&&can(u,'work')){var l2=revFilter(S.reports.slice().reverse());h+=revFilterBar()+(l2.length?l2.map(function(p){return itemCard(p,'report',p.status==='submitted')}).join(''):empty('No reports here.'))}
+  if(revTab==='rosters'&&can(u,'teams')){var l5=S.rosters.slice().reverse();h+=l5.length?l5.map(function(p){return rosterCard(p,p.status==='submitted')}).join(''):empty('No Sunday team forms yet.')}
   if(revTab==='appts'&&can(u,'appt')){var l3=S.appts.filter(function(a){return can(u,'final')||a.to===u.id}).reverse();h+=l3.length?l3.map(function(a){return '<div class="card"><span class="tag '+esc(a.status)+'">'+esc(a.status)+'</span> <b>'+esc(a.reason)+'</b><div class="meta">'+esc(nameOf(a.by))+' → '+esc(nameOf(a.to))+' · '+esc(a.date)+' '+esc(a.time)+'</div>'+(a.note?'<p>'+esc(a.note)+'</p>':'')+(a.reply?'<div class="fb">'+esc(a.reply)+'</div>':'')+(a.status==='pending'?'<input id="ar_'+sid(a.id)+'" placeholder="Message to member (optional)" style="margin-top:8px"><button class="btn sm ok" onclick="apptDo(\''+sid(a.id)+'\',\'confirmed\')">Confirm</button><button class="btn sm bad" onclick="apptDo(\''+sid(a.id)+'\',\'declined\')">Decline</button>':'')+'</div>'}).join(''):empty('No appointment requests.')}
-  if(revTab==='compiled'&&can(u,'read'))h+=compiledTab(u);
+  if(revTab==='compiled'&&can(u,'finrep'))h+=compiledTab(u);
   if(revTab==='prayers'){var l4=S.prayers.filter(function(a){return can(u,'conf')||!a.priv}).reverse();h+=l4.length?l4.map(function(a){return '<div class="card"><span class="tag '+esc(a.status)+'">'+esc(a.status)+'</span> '+(a.priv?'<span class="tag">private</span> ':'')+'<span class="meta">'+esc(nameOf(a.by))+' · '+esc(a.date)+'</span><p>'+esc(a.text)+'</p>'+(a.status==='new'&&can(u,'conf')?'<button class="btn sm ok" onclick="prayDone(\''+sid(a.id)+'\')">Mark as prayed for</button>':'')+'</div>'}).join(''):empty('No prayer requests.')}
   return h;
 };
@@ -1161,32 +1183,43 @@ function socialEditor(){
   '<button class="btn gold" onclick="saveSocial()">Save</button></div>';
 }
 
-// ---------- monthly pack (all approved reports in one document) ----------
+// ---------- final report (all approved reports and plans in one document) ----------
+// The head reviewer combines everything the approver approved for a month and
+// sends it to the receivers (Bishop, full access, pastors who receive the
+// final report, and people with the "receives the final report" switch).
 var cmpMonth=new Date().toISOString().slice(0,7);
 function approvedReports(m){return S.reports.filter(function(r){return r.month===m&&r.status==='approved'})}
+function approvedPlans(m){return S.plans.filter(function(p){return p.status==='approved'&&p.month<=m&&planEnd(p)>=m})}
+function cmpComments(r){return (r.comments||[]).map(function(c){return {by:nameOf(c.by),text:c.text,date:c.date}})}
 function compileMonth(){
-  var u=me();if(!can(u,'approve'))return;
-  var m=cmpMonth,ap=approvedReports(m);
-  if(!ap.length){alert2('No approved reports for this month yet.');return}
-  if(S.compiled.some(function(c){return c.month===m&&c.status!=='returned'})&&!confirm('A pack for this month already exists. Create another one?'))return;
-  var have=ap.map(function(r){return r.dept});
+  var u=me();if(!can(u,'send'))return;
+  var m=cmpMonth,ap=approvedReports(m),pl=approvedPlans(m);
+  if(!ap.length&&!pl.length){alert2('Nothing approved for this month yet.');return}
+  if(S.compiled.some(function(c){return c.month===m&&c.status!=='returned'})&&!confirm('A final report for this month was already sent. Send another one?'))return;
+  var have=ap.map(function(r){return r.dept}),haveP=pl.map(function(p){return p.dept});
   var doc={month:m,status:'sent',by:S.me,byName:u.name,createdAt:Date.now(),
     missing:DEPTS.filter(function(d){return have.indexOf(d)<0}),
-    items:ap.map(function(r){return {dept:r.dept||'',leader:nameOf(r.by),att:r.att||'',nw:r.nw||'',done:r.done||'',chal:r.chal||'',inc:r.inc||'',exp:r.exp||'',next:r.next||'',approvedBy:r.decidedBy?nameOf(r.decidedBy):'',comments:(r.comments||[]).map(function(c){return {by:nameOf(c.by),text:c.text,date:c.date}})}})};
-  put(FB.setDoc(FB.doc(FB.db,'compiled',newId('compiled')),doc),'Monthly pack sent to the Bishop for final approval.');
+    missingPlans:DEPTS.filter(function(d){return haveP.indexOf(d)<0}),
+    items:ap.map(function(r){return {dept:r.dept||'',leader:nameOf(r.by),att:r.att||'',nw:r.nw||'',done:r.done||'',chal:r.chal||'',inc:r.inc||'',exp:r.exp||'',next:r.next||'',approvedBy:r.decidedBy?nameOf(r.decidedBy):'',comments:cmpComments(r)}}),
+    plans:pl.map(function(p){return {dept:p.dept||'',leader:nameOf(p.by),month:p.month||'',upto:planEnd(p),goals:p.goals||'',items:Array.isArray(p.items)?p.items:[],acts:p.acts||'',budget:p.budget||'',exp:p.exp||'',support:p.support||'',approvedBy:p.decidedBy?nameOf(p.decidedBy):'',comments:cmpComments(p)}})};
+  put(FB.setDoc(FB.doc(FB.db,'compiled',newId('compiled')),doc),'Final report sent.');
 }
 function sumF(items,k){return items.reduce(function(a,x){return a+(parseFloat(x[k])||0)},0)}
-function compiledCard(c,u){
-  var it=c.items||[],inc=sumF(it,'inc'),ex=sumF(it,'exp');
-  var h='<div class="card" id="cmp_'+sid(c.id)+'"><div class="dh"><img src="'+ICON+'" alt=""><div><b>Elim International Ministries</b><br><span class="meta">Consolidated monthly report · '+monthLabel(c.month)+'</span></div></div>';
-  h+='<span class="tag '+(c.status==='sent'?'submitted':esc(c.status))+'">'+(c.status==='sent'?'waiting for Bishop':c.status==='approved'?'final approval':'returned')+'</span> <span class="meta">Prepared by '+esc(c.byName||nameOf(c.by))+' · '+ymd(c.createdAt)+'</span>';
-  h+='<div class="tot"><div><b>'+it.length+'</b>Reports</div><div><b>'+sumF(it,'att')+'</b>Total attendance</div><div><b>'+sumF(it,'nw')+'</b>New people</div><div><b>'+eur(inc-ex)+'</b>Balance ('+eur(inc)+' in, '+eur(ex)+' out)</div></div>';
-  it.forEach(function(x){
-    h+='<div class="dsec"><b>'+esc(deptName(x.dept))+'</b> <span class="meta">· '+esc(x.leader)+(x.approvedBy?' · approved by '+esc(x.approvedBy):'')+'</span>'+
-    line('Accomplished',x.done)+line('Attendance',x.att)+line('New people',x.nw)+line('Challenges',x.chal)+line('Income',eur(x.inc))+line('Expenses',eur(x.exp))+line('Next month',x.next)+
+function cmpSection(x,body){
+  return '<div class="dsec"><b>'+esc(deptName(x.dept))+'</b> <span class="meta">· '+esc(x.leader)+(x.approvedBy?' · approved by '+esc(x.approvedBy):'')+'</span>'+body+
     (x.comments||[]).map(function(k){return '<div class="fb"><b>'+esc(k.by)+'</b> <span class="meta">'+esc(k.date)+'</span><br>'+esc(k.text)+'</div>'}).join('')+'</div>';
-  });
+}
+function compiledCard(c,u){
+  var it=c.items||[],pl=c.plans||[],inc=sumF(it,'inc'),ex=sumF(it,'exp'),pc=pl.reduce(function(a,p){return a+(parseFloat(p.budget)||0)},0);
+  var h='<div class="card" id="cmp_'+sid(c.id)+'"><div class="dh"><img src="'+ICON+'" alt=""><div><b>Elim International Ministries</b><br><span class="meta">Final report · '+monthLabel(c.month)+'</span></div></div>';
+  h+='<span class="tag '+(c.status==='sent'?'submitted':esc(c.status))+'">'+(c.status==='sent'?'waiting for final approval':c.status==='approved'?'final approval':'returned')+'</span> <span class="meta">Sent by '+esc(c.byName||nameOf(c.by))+' · '+ymd(c.createdAt)+'</span>';
+  h+='<div class="tot"><div><b>'+it.length+'</b>Reports</div><div><b>'+pl.length+'</b>Action plans</div><div><b>'+sumF(it,'att')+'</b>Total attendance</div><div><b>'+sumF(it,'nw')+'</b>New people</div><div><b>'+eur(inc-ex)+'</b>Balance ('+eur(inc)+' in, '+eur(ex)+' out)</div>'+(pl.length?'<div><b>'+eur(pc)+'</b>Planned costs</div>':'')+'</div>';
+  if(it.length)h+='<h3 style="margin:14px 0 4px">Approved reports</h3>';
+  it.forEach(function(x){h+=cmpSection(x,line('Accomplished',x.done)+line('Attendance',x.att)+line('New people',x.nw)+line('Challenges',x.chal)+line('Income',eur(x.inc))+line('Expenses',eur(x.exp))+line('Next month',x.next))});
   if((c.missing||[]).length)h+='<div class="dsec meta">No approved report yet from: '+c.missing.map(esc).join(', ')+'</div>';
+  if(pl.length)h+='<h3 style="margin:14px 0 4px">Approved action plans</h3>';
+  pl.forEach(function(x){h+=cmpSection(x,'<div class="meta">'+esc(planPeriod(x))+'</div>'+itemBody(x,'plan'))});
+  if(pl.length&&(c.missingPlans||[]).length)h+='<div class="dsec meta">No approved action plan yet from: '+c.missingPlans.map(esc).join(', ')+'</div>';
   if(c.status!=='sent')h+='<div class="dsec"><b>'+(c.status==='approved'?'Final approval':'Returned')+' by '+esc(nameOf(c.decidedBy))+'</b> <span class="meta">'+esc(c.decidedAt||'')+'</span>'+(c.note?'<p>'+esc(c.note)+'</p>':'')+'</div>';
   h+='<button class="btn sm" onclick="printOne(\''+sid(c.id)+'\')">Print / Save as PDF</button>';
   if(can(u,'final')&&c.status==='sent')h+='<textarea id="cn_'+sid(c.id)+'" placeholder="Message (optional)" style="margin-top:10px;min-height:56px"></textarea><button class="btn sm ok" onclick="decideCmp(\''+sid(c.id)+'\',\'approved\')">Give final approval</button><button class="btn sm bad" onclick="decideCmp(\''+sid(c.id)+'\',\'returned\')">Return</button>';
@@ -1205,12 +1238,12 @@ function printOne(id){
 }
 function compiledTab(u){
   var h='';
-  if(can(u,'approve')){
-    var ap=approvedReports(cmpMonth),have=ap.map(function(r){return r.dept}),miss=DEPTS.filter(function(d){return have.indexOf(d)<0});
-    h+='<div class="card"><h3>Combine approved reports</h3><label>Month</label><input type="month" id="cm_m" value="'+cmpMonth+'" onchange="cmpMonth=this.value;render()"><p class="meta"><b>'+ap.length+'</b> of '+DEPTS.length+' departments have an approved report.'+(miss.length?'<br>Still missing: '+miss.map(esc).join(', ')+'.':'')+'</p><button class="btn gold" onclick="compileMonth()"'+(ap.length?'':' disabled')+'>Combine and send to the Bishop</button></div>';
-  }
+  if(can(u,'send')){
+    var ap=approvedReports(cmpMonth),pl=approvedPlans(cmpMonth),have=ap.map(function(r){return r.dept}),miss=DEPTS.filter(function(d){return have.indexOf(d)<0}),rc=receiverNames();
+    h+='<div class="card"><h3>Send the final report</h3><p class="meta">Combines every approved report and action plan from all departments for the month.</p><label>Month</label><input type="month" id="cm_m" value="'+cmpMonth+'" onchange="cmpMonth=this.value;render()"><p class="meta"><b>'+ap.length+'</b> of '+DEPTS.length+' departments have an approved report. <b>'+pl.length+'</b> approved action plans cover this month.'+(miss.length?'<br>Reports still missing: '+miss.map(esc).join(', ')+'.':'')+'</p><p class="meta">It goes to: <b>'+(rc?esc(rc):'nobody yet (the Bishop sets this on the People page)')+'</b></p><button class="btn gold" onclick="compileMonth()"'+(ap.length||pl.length?'':' disabled')+'>Combine and send</button></div>';
+  }else h+='<p class="meta">Final reports are sent by the head reviewer'+(namesWith(function(x){return x.role==='head'})?' ('+esc(namesWith(function(x){return x.role==='head'}))+')':'')+'. They combine all approved reports and action plans.</p>';
   var l=S.compiled.slice().reverse();
-  h+=l.length?l.map(function(c){return compiledCard(c,u)}).join(''):empty('No monthly pack yet.');
+  h+=l.length?l.map(function(c){return compiledCard(c,u)}).join(''):empty('No final report yet.');
   return h;
 }
 var VERSES=[{"b": "John", "c": 3, "v": "16", "r": "John 3:16", "t": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life."}, {"b": "Psalms", "c": 23, "v": "1", "r": "Psalm 23:1", "t": "The LORD is my shepherd; I shall not want."}, {"b": "Jeremiah", "c": 29, "v": "11", "r": "Jeremiah 29:11", "t": "For I know the thoughts that I think toward you, saith the LORD, thoughts of peace, and not of evil, to give you an expected end."}, {"b": "Philippians", "c": 4, "v": "13", "r": "Philippians 4:13", "t": "I can do all things through Christ which strengtheneth me."}, {"b": "Isaiah", "c": 41, "v": "10", "r": "Isaiah 41:10", "t": "Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee; yea, I will uphold thee with the right hand of my righteousness."}, {"b": "Proverbs", "c": 3, "v": "5-6", "r": "Proverbs 3:5-6", "t": "Trust in the LORD with all thine heart; and lean not unto thine own understanding. In all thy ways acknowledge him, and he shall direct thy paths."}, {"b": "Romans", "c": 8, "v": "28", "r": "Romans 8:28", "t": "And we know that all things work together for good to them that love God, to them who are the called according to his purpose."}, {"b": "Joshua", "c": 1, "v": "9", "r": "Joshua 1:9", "t": "Have not I commanded thee? Be strong and of a good courage; be not afraid, neither be thou dismayed: for the LORD thy God is with thee whithersoever thou goest."}, {"b": "Psalms", "c": 46, "v": "1", "r": "Psalm 46:1", "t": "God is our refuge and strength, a very present help in trouble."}, {"b": "Matthew", "c": 11, "v": "28", "r": "Matthew 11:28", "t": "Come unto me, all ye that labour and are heavy laden, and I will give you rest."}, {"b": "Psalms", "c": 121, "v": "1-2", "r": "Psalm 121:1-2", "t": "I will lift up mine eyes unto the hills, from whence cometh my help. My help cometh from the LORD, which made heaven and earth."}, {"b": "Isaiah", "c": 40, "v": "31", "r": "Isaiah 40:31", "t": "But they that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint."}, {"b": "2 Timothy", "c": 1, "v": "7", "r": "2 Timothy 1:7", "t": "For God hath not given us the spirit of fear; but of power, and of love, and of a sound mind."}, {"b": "Psalms", "c": 118, "v": "24", "r": "Psalm 118:24", "t": "This is the day which the LORD hath made; we will rejoice and be glad in it."}, {"b": "Lamentations", "c": 3, "v": "22-23", "r": "Lamentations 3:22-23", "t": "It is of the LORD's mercies that we are not consumed, because his compassions fail not. They are new every morning: great is thy faithfulness."}, {"b": "Numbers", "c": 6, "v": "24-26", "r": "Numbers 6:24-26", "t": "The LORD bless thee, and keep thee: The LORD make his face shine upon thee, and be gracious unto thee: The LORD lift up his countenance upon thee, and give thee peace."}, {"b": "1 Peter", "c": 5, "v": "7", "r": "1 Peter 5:7", "t": "Casting all your care upon him; for he careth for you."}, {"b": "Psalms", "c": 37, "v": "4-5", "r": "Psalm 37:4-5", "t": "Delight thyself also in the LORD; and he shall give thee the desires of thine heart. Commit thy way unto the LORD; trust also in him; and he shall bring it to pass."}, {"b": "Matthew", "c": 6, "v": "33", "r": "Matthew 6:33", "t": "But seek ye first the kingdom of God, and his righteousness; and all these things shall be added unto you."}, {"b": "Philippians", "c": 4, "v": "6-7", "r": "Philippians 4:6-7", "t": "Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God. And the peace of God, which passeth all understanding, shall keep your hearts and minds through Christ Jesus."}, {"b": "Psalms", "c": 27, "v": "1", "r": "Psalm 27:1", "t": "The LORD is my light and my salvation; whom shall I fear? the LORD is the strength of my life; of whom shall I be afraid?"}, {"b": "Zephaniah", "c": 3, "v": "17", "r": "Zephaniah 3:17", "t": "The LORD thy God in the midst of thee is mighty; he will save, he will rejoice over thee with joy; he will rest in his love, he will joy over thee with singing."}, {"b": "John", "c": 14, "v": "27", "r": "John 14:27", "t": "Peace I leave with you, my peace I give unto you: not as the world giveth, give I unto you. Let not your heart be troubled, neither let it be afraid."}, {"b": "Psalms", "c": 100, "v": "4", "r": "Psalm 100:4", "t": "Enter into his gates with thanksgiving, and into his courts with praise: be thankful unto him, and bless his name."}, {"b": "Hebrews", "c": 11, "v": "1", "r": "Hebrews 11:1", "t": "Now faith is the substance of things hoped for, the evidence of things not seen."}, {"b": "Romans", "c": 15, "v": "13", "r": "Romans 15:13", "t": "Now the God of hope fill you with all joy and peace in believing, that ye may abound in hope, through the power of the Holy Ghost."}, {"b": "Psalms", "c": 34, "v": "8", "r": "Psalm 34:8", "t": "O taste and see that the LORD is good: blessed is the man that trusteth in him."}, {"b": "Isaiah", "c": 26, "v": "3", "r": "Isaiah 26:3", "t": "Thou wilt keep him in perfect peace, whose mind is stayed on thee: because he trusteth in thee."}, {"b": "Deuteronomy", "c": 31, "v": "6", "r": "Deuteronomy 31:6", "t": "Be strong and of a good courage, fear not, nor be afraid of them: for the LORD thy God, he it is that doth go with thee; he will not fail thee, nor forsake thee."}, {"b": "Matthew", "c": 28, "v": "20", "r": "Matthew 28:20", "t": "And, lo, I am with you alway, even unto the end of the world. Amen."}, {"b": "Psalms", "c": 119, "v": "105", "r": "Psalm 119:105", "t": "Thy word is a lamp unto my feet, and a light unto my path."}, {"b": "John", "c": 8, "v": "12", "r": "John 8:12", "t": "Then spake Jesus again unto them, saying, I am the light of the world: he that followeth me shall not walk in darkness, but shall have the light of life."}, {"b": "Galatians", "c": 6, "v": "9", "r": "Galatians 6:9", "t": "And let us not be weary in well doing: for in due season we shall reap, if we faint not."}, {"b": "Psalms", "c": 91, "v": "1-2", "r": "Psalm 91:1-2", "t": "He that dwelleth in the secret place of the most High shall abide under the shadow of the Almighty. I will say of the LORD, He is my refuge and my fortress: my God; in him will I trust."}, {"b": "1 Corinthians", "c": 15, "v": "58", "r": "1 Corinthians 15:58", "t": "Therefore, my beloved brethren, be ye stedfast, unmoveable, always abounding in the work of the Lord, forasmuch as ye know that your labour is not in vain in the Lord."}, {"b": "Ephesians", "c": 2, "v": "8-9", "r": "Ephesians 2:8-9", "t": "For by grace are ye saved through faith; and that not of yourselves: it is the gift of God: Not of works, lest any man should boast."}, {"b": "Romans", "c": 12, "v": "12", "r": "Romans 12:12", "t": "Rejoicing in hope; patient in tribulation; continuing instant in prayer."}, {"b": "Psalms", "c": 133, "v": "1", "r": "Psalm 133:1", "t": "Behold, how good and how pleasant it is for brethren to dwell together in unity!"}, {"b": "Hebrews", "c": 10, "v": "24-25", "r": "Hebrews 10:24-25", "t": "And let us consider one another to provoke unto love and to good works: Not forsaking the assembling of ourselves together, as the manner of some is; but exhorting one another: and so much the more, as ye see the day approaching."}, {"b": "Acts", "c": 1, "v": "8", "r": "Acts 1:8", "t": "But ye shall receive power, after that the Holy Ghost is come upon you: and ye shall be witnesses unto me both in Jerusalem, and in all Judaea, and in Samaria, and unto the uttermost part of the earth."}, {"b": "Matthew", "c": 5, "v": "16", "r": "Matthew 5:16", "t": "Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven."}, {"b": "Psalms", "c": 139, "v": "14", "r": "Psalm 139:14", "t": "I will praise thee; for I am fearfully and wonderfully made: marvellous are thy works; and that my soul knoweth right well."}, {"b": "John", "c": 15, "v": "5", "r": "John 15:5", "t": "I am the vine, ye are the branches: He that abideth in me, and I in him, the same bringeth forth much fruit: for without me ye can do nothing."}, {"b": "Micah", "c": 6, "v": "8", "r": "Micah 6:8", "t": "He hath shewed thee, O man, what is good; and what doth the LORD require of thee, but to do justly, and to love mercy, and to walk humbly with thy God?"}, {"b": "Romans", "c": 5, "v": "8", "r": "Romans 5:8", "t": "But God commendeth his love toward us, in that, while we were yet sinners, Christ died for us."}, {"b": "1 John", "c": 4, "v": "19", "r": "1 John 4:19", "t": "We love him, because he first loved us."}, {"b": "Psalms", "c": 16, "v": "11", "r": "Psalm 16:11", "t": "Thou wilt shew me the path of life: in thy presence is fulness of joy; at thy right hand there are pleasures for evermore."}, {"b": "James", "c": 1, "v": "5", "r": "James 1:5", "t": "If any of you lack wisdom, let him ask of God, that giveth to all men liberally, and upbraideth not; and it shall be given him."}, {"b": "Isaiah", "c": 43, "v": "2", "r": "Isaiah 43:2", "t": "When thou passest through the waters, I will be with thee; and through the rivers, they shall not overflow thee: when thou walkest through the fire, thou shalt not be burned; neither shall the flame kindle upon thee."}];
@@ -1445,8 +1478,9 @@ VIEWS.bible=function(u){
   return h;
 };
 VIEWS.people=function(){
-  var h=flagsCard()+'<h2>People &amp; roles</h2><p class="meta">Assign roles so each person sees the right tools.</p>';
-  h+=S.users.map(function(x){return '<div class="card"><b>'+esc(x.name)+'</b><div class="row"><div><label>Role</label><select onchange="setRole(\''+sid(x.id)+'\',this.value)">'+Object.keys(ROLES).map(function(r){return '<option value="'+r+'"'+(x.role===r?' selected':'')+'>'+ROLES[r]+'</option>'}).join('')+'</select></div><div><label>Department</label><select onchange="setDept(\''+sid(x.id)+'\',this.value)"><option value="">-</option>'+DEPTS.map(function(d){return '<option'+(x.dept===d?' selected':'')+'>'+esc(d)+'</option>'}).join('')+'</select></div></div>'+boardSelect(x)+(x.role==='bishop'||x.role==='senior'?'':'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.conf?' checked':'')+' onchange="setConf(\''+sid(x.id)+'\',this.checked)">Can see confidential pastoral items (appointments, private prayers)</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.book||x.conf?' checked':'')+(x.conf?' disabled':'')+' onchange="setBook(\''+sid(x.id)+'\',this.checked)">Members can book appointments with this person</label>')+'</div>'}).join('');
+  var h=flagsCard()+'<h2>People &amp; roles</h2><p class="meta">Assign roles so each person sees the right tools.</p>'+
+  '<div class="note" style="margin:0 0 12px"><b>How plans, reports and Sunday teams are reviewed</b><br>1. Department leaders send them.<br>2. The <b>Head reviewer</b>, the <b>Approver</b> and the <b>Reviewer (sees and comments)</b> see them first. Only the Approver approves or returns them.<br>3. Sunday teams stay with the Head reviewer and the Approver.<br>4. Only the Head reviewer sends the final report (all approved reports and action plans) to the Bishop, the Pastors who receive the final report, and anyone ticked "Receives the final report".</div>';
+  h+=S.users.map(function(x){return '<div class="card"><b>'+esc(x.name)+'</b><div class="row"><div><label>Role</label><select onchange="setRole(\''+sid(x.id)+'\',this.value)">'+Object.keys(ROLES).map(function(r){return '<option value="'+r+'"'+(x.role===r?' selected':'')+'>'+ROLES[r]+'</option>'}).join('')+'</select></div><div><label>Department</label><select onchange="setDept(\''+sid(x.id)+'\',this.value)"><option value="">-</option>'+DEPTS.map(function(d){return '<option'+(x.dept===d?' selected':'')+'>'+esc(d)+'</option>'}).join('')+'</select></div></div>'+boardSelect(x)+(x.role==='bishop'||x.role==='senior'?'':'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.conf?' checked':'')+' onchange="setConf(\''+sid(x.id)+'\',this.checked)">Can see confidential pastoral items (appointments, private prayers)</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.book||x.conf?' checked':'')+(x.conf?' disabled':'')+' onchange="setBook(\''+sid(x.id)+'\',this.checked)">Members can book appointments with this person</label>')+(x.role==='bishop'||x.role==='senior'||x.role==='pastor'?'':'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.fin?' checked':'')+' onchange="setFin(\''+sid(x.id)+'\',this.checked)">Receives the final report (for example the secretary of the Representative Board)</label>')+'</div>'}).join('');
   h+=minfoCard(me())+backupCard();
   return h;
 };

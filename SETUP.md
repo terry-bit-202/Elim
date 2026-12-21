@@ -21,7 +21,8 @@ that:
 - a member cannot make themselves Bishop or Reviewer,
 - private prayer requests and appointments are only seen by the right people,
 - only leaders can send action plans, reports and Sunday teams,
-- only reviewers can approve, and only the Bishop gives final approval,
+- only the Approver can approve, only the Head reviewer sends the final report,
+  and only the Bishop gives final approval,
 - only the Bishop can post announcements and change people's roles.
 
 ### How to apply the rules (about 5 minutes)
@@ -543,7 +544,7 @@ GitHub Pages copy so there is only one address to protect.
 Every department leader now has two tabs on the **Sunday team** page:
 
 - **My department** – the Sunday team form and their own submissions, as before.
-- **Approved teams** – every Sunday team the Bishop (or a reviewer) has **approved**, from all departments, newest Sunday first. Leaders can only look at these. They cannot change, approve, return or comment on them, and they do not see the review comments. Teams that are still waiting or were returned stay hidden from other leaders.
+- **Approved teams** – every Sunday team the Approver has **approved**, from all departments, newest Sunday first. Leaders can only look at these. They cannot change, approve, return or comment on them, and they do not see the review comments. Teams that are still waiting or were returned stay hidden from other leaders.
 
 ### Step A – publish the new rules (needed)
 
@@ -551,6 +552,39 @@ Every department leader now has two tabs on the **Sunday team** page:
 2. Delete everything there, paste in the whole contents of `firestore.rules` from this repository, and click **Publish**.
 
 Until you do this, the **Approved teams** tab stays empty for leaders. Nothing else is affected.
+
+## 16. Review and approval: Head reviewer, Approver, final report
+
+Plans, reports and Sunday teams now go through two steps.
+
+**Step 1 – first review.** When a department leader sends an action plan, a report or a Sunday team, it is seen first by three people:
+
+| Person | Role to choose on the People page | What they can do |
+|---|---|---|
+| Pastor Kremers | **Head reviewer (sends the final report)** | Sees plans, reports and Sunday teams, adds comments, sends the final report |
+| Simon | **Approver (approves or returns)** | Sees plans, reports and Sunday teams, adds comments, **approves or returns** them |
+| Rutzimbisha | **Reviewer (sees and comments)** | Sees plans and reports (not Sunday teams), adds comments |
+
+Only the Approver can approve or return. Sunday teams stay with the Head reviewer and the Approver (department leaders still see approved teams, as in part 15). The Bishop and Full access can still look at everything, but no longer approve or comment at this step. The Review page has new buttons to show **All**, **Waiting**, **Approved** or **Returned**.
+
+**Step 2 – final report.** On **Review > Final report**, only the Head reviewer can press **Combine and send**. It puts every approved report and every approved action plan of all departments for the chosen month into one final report. The final report is received by:
+
+- the **Bishop** (and Full access), who can give the final approval or return it,
+- everyone with the role **Pastor (receives the final report)** – choose this for Pastor Felix,
+- anyone with the tick **Receives the final report** on the People page – tick this for Evangelist Fidel (secretary of the Representative Board). This tick does not change their other role, so Fidel can stay a department leader.
+
+The Approver and the Reviewer can also read the final reports. Note: people who had the role **Pastor** before this change no longer see plans, reports and Sunday teams before they are approved. They now receive the final report instead.
+
+### Step A – publish the new rules (needed)
+
+1. Open https://console.firebase.google.com, project **elim-app-224f8**, then **Firestore Database > Rules**.
+2. Delete everything there, paste in the whole contents of `firestore.rules` from this repository, and click **Publish**.
+
+These rules also fix an old mistake that blocked the **first** comment on a plan, report or Sunday team.
+
+### Step B – set the roles
+
+On the **People** page (Bishop): Pastor Kremers → Head reviewer, Simon → Approver, Rutzimbisha → Reviewer (sees and comments), Pastor Felix → Pastor (receives the final report), and tick **Receives the final report** for Fidel.
 
 ## Files in this repository
 
