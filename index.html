@@ -791,7 +791,7 @@ function addPrayer(){
   var t=$('#pr_t').value.trim();if(!t){alert2('Please write your request.');return}
   put(FB.setDoc(FB.doc(FB.db,'prayers',newId('prayers')),{by:S.me,text:t,priv:$('#pr_p').checked,date:new Date().toISOString().slice(0,10),status:'new',createdAt:Date.now()}),'Prayer request sent. We are praying with you.');
 }
-var MAXACT=3,PLANLEN=4,PLAN_START='2027-01',PLAN_OPEN='2027-01-04';
+var MAXACT=3,PLANLEN=4,PLAN_START='2027-01',PLAN_OPEN='2026-12-27';
 function plansOpen(){return todayISO()>=PLAN_OPEN}
 // From January 2027 a year has three action plan periods of 4 months each:
 // January-April, May-August and September-December.
@@ -861,7 +861,7 @@ function addPlan(){
   if(!chk('pl_d','Please choose your department.'))return;
   var rows=ROWS.pl.filter(function(r){return r.a.trim()});
   if(!rows.length){alert2('Add at least one activity.');return}
-  if(!plansOpen()){alert2('Action plans for 2027 can be sent from 4 January 2027.');return}
+  if(!plansOpen()){alert2('Action plans for 2027 can be sent from 27 December 2026.');return}
   var rg=plRange();
   if(planPeriods().indexOf(PLP.m)<0||PLP.n!==PLANLEN){alert2('Please choose one of the 4-month periods.');return}
   var cnt={},seen={},total=0,items=[];
@@ -992,7 +992,7 @@ VIEWS.plan=function(u){
   '<div class="ptot" id="pl_tot"></div>'+
   sec('4. Resources')+
   '<label>Support needed from leadership</label><textarea id="pl_s" placeholder="Anything you need from the pastors or bishop"></textarea>'+
-  (plansOpen()?'':'<p class="meta" style="margin-top:18px"><b>You can send action plans from 4 January 2027.</b> You can look at the form and the booked dates now.</p>')+
+  (plansOpen()?'':'<p class="meta" style="margin-top:18px"><b>You can send action plans for 2027 from 27 December 2026.</b> You can look at the form and the booked dates now.</p>')+
   '<button class="btn gold" style="width:100%;margin-top:18px" onclick="addPlan()"'+(plansOpen()?'':' disabled')+'>Submit action plan</button></div></div>'+
   '<h3>My submitted plans</h3>';
   h=bookedCard()+h;

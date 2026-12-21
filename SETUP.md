@@ -596,7 +596,7 @@ On the **People** page (Bishop): Pastor Kremers → Head reviewer, Simon → App
 - On the Action Plan page the leader picks the period from a list (the
   current period and the next two). Every activity's date must be inside it.
   The limit of 3 activities per month and one department per day stays the same.
-- Leaders can send plans from **4 January 2027**. Before that the Submit
+- Leaders can send plans from **27 December 2026**. Before that the Submit
   button is greyed out with a short note.
 - Old test plans from 2026 are still shown as before.
 
