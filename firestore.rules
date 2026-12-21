@@ -10,11 +10,14 @@ rules_version = '2';
 //   leader    - department leader (action plans, reports, Sunday team;
 //               can view every approved Sunday team)
 //   pastor    - receives the final report (no first-step review)
-//   commenter - first-step reviewer: sees plans and reports, comments
+//   commenter - first-step reviewer: sees plans and reports (not Sunday
+//               teams), comments, approves or returns them, and may also
+//               send the final report
 //   reviewer  - first-step approver: sees plans, reports and Sunday teams,
 //               approves or returns them
 //   head      - first-step head reviewer: sees plans, reports and Sunday
-//               teams, comments, and is the only one who sends the final
+//               teams, comments, approves or returns them (like the
+//               approver), and sends the final
 //               report (all approved plans and reports) to the receivers
 //   senior    - full access (like Bishop); receives the final report
 //   bishop    - full access, and manages people, announcements and links;
@@ -47,8 +50,9 @@ service cloud.firestore {
     function teamReader() { return hasProfile() && role() in ['bishop', 'senior', 'reviewer', 'head']; }
     function workCommenter() { return hasProfile() && role() in ['reviewer', 'commenter', 'head']; }
     function teamCommenter() { return hasProfile() && role() in ['reviewer', 'head']; }
-    function canApprove() { return hasProfile() && role() == 'reviewer'; }
-    function isHead()     { return hasProfile() && role() == 'head'; }
+    function workApprover() { return hasProfile() && role() in ['reviewer', 'head', 'commenter']; }
+    function teamApprover() { return hasProfile() && role() in ['reviewer', 'head']; }
+    function canSend()    { return hasProfile() && role() in ['head', 'commenter']; }
     // Second step: who may read the final report.
     function finalReader() {
       return hasProfile() && (role() in ['bishop', 'senior', 'reviewer', 'commenter', 'head', 'pastor']
@@ -120,10 +124,10 @@ service cloud.firestore {
         && newData().createdAt is number
         && deptOk();
     }
-    function workUpdate() { return workUpdateBy(workCommenter()); }
-    function workUpdateBy(commenter) {
+    function workUpdate() { return workUpdateBy(workCommenter(), workApprover()); }
+    function workUpdateBy(commenter, approver) {
       return (commenter && onlyChanges(['comments']) && commentAdded())
-        || (canApprove() && onlyChanges(['comments', 'status', 'decidedBy'])
+        || (approver && onlyChanges(['comments', 'status', 'decidedBy'])
             && newData().status in ['approved', 'returned']
             && newData().decidedBy == uid()
             && (commentsSame() || commentAdded()));
@@ -157,7 +161,7 @@ service cloud.firestore {
         && (newData().get('file', null) == null
             || (newData().file is map && newData().file.data is string
                 && newData().file.data.matches('^data:.*')));
-      allow update: if workUpdateBy(teamCommenter());
+      allow update: if workUpdateBy(teamCommenter(), teamApprover());
       allow delete: if isBishop();
     }
 
@@ -246,7 +250,7 @@ service cloud.firestore {
     // Bishop / full access give the final approval.
     match /compiled/{id} {
       allow read: if finalReader();
-      allow create: if isHead() && createdByMe() && safeId(id)
+      allow create: if canSend() && createdByMe() && safeId(id)
         && newData().status == 'sent'
         && newData().items is list
         && newData().get('plans', []) is list

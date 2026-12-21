@@ -21,7 +21,8 @@ that:
 - a member cannot make themselves Bishop or Reviewer,
 - private prayer requests and appointments are only seen by the right people,
 - only leaders can send action plans, reports and Sunday teams,
-- only the Approver can approve, only the Head reviewer sends the final report,
+- only the three first-step reviewers can approve, only the Head reviewer and
+  the Reviewer send the final report,
   and only the Bishop gives final approval,
 - only the Bishop can post announcements and change people's roles.
 
@@ -557,23 +558,23 @@ Until you do this, the **Approved teams** tab stays empty for leaders. Nothing e
 
 Plans, reports and Sunday teams now go through two steps.
 
-**Step 1 – first review.** When a department leader sends an action plan, a report or a Sunday team, it is seen first by three people:
+**Step 1 – first review.** When a department leader sends an action plan, a report or a Sunday team, it is seen first by these people:
 
 | Person | Role to choose on the People page | What they can do |
 |---|---|---|
-| Pastor Kremers | **Head reviewer (sends the final report)** | Sees plans, reports and Sunday teams, adds comments, sends the final report |
+| Pastor Clemence (Kremers) | **Head reviewer (approves, sends the final report)** | Sees plans, reports and Sunday teams, adds comments, **approves or returns** them, sends the final report |
 | Simon | **Approver (approves or returns)** | Sees plans, reports and Sunday teams, adds comments, **approves or returns** them |
-| Rutzimbisha | **Reviewer (sees and comments)** | Sees plans and reports (not Sunday teams), adds comments |
+| Rutzimbisha | **Reviewer (approves plans and reports, sends the final report)** | Sees plans and reports (not Sunday teams), adds comments, **approves or returns** them, sends the final report |
 
-Only the Approver can approve or return. Sunday teams stay with the Head reviewer and the Approver (department leaders still see approved teams, as in part 15). The Bishop and Full access can still look at everything, but no longer approve or comment at this step. The Review page has new buttons to show **All**, **Waiting**, **Approved** or **Returned**.
+All three can approve or return plans and reports. Sunday teams are approved by the Head reviewer or the Approver. Sunday teams stay with the Head reviewer and the Approver (department leaders still see approved teams, as in part 15). The Bishop and Full access can still look at everything, but no longer approve or comment at this step. The Review page has new buttons to show **All**, **Waiting**, **Approved** or **Returned**.
 
-**Step 2 – final report.** On **Review > Final report**, only the Head reviewer can press **Combine and send**. It puts every approved report and every approved action plan of all departments for the chosen month into one final report. The final report is received by:
+**Step 2 – final report.** On **Review > Final report**, the Head reviewer and the Reviewer can press **Combine and send**. It puts every approved report and every approved action plan of all departments for the chosen month into one final report. The final report is received by:
 
 - the **Bishop** (and Full access), who can give the final approval or return it,
 - everyone with the role **Pastor (receives the final report)** – choose this for Pastor Felix,
 - anyone with the tick **Receives the final report** on the People page – tick this for Evangelist Fidel (secretary of the Representative Board). This tick does not change their other role, so Fidel can stay a department leader.
 
-The Approver and the Reviewer can also read the final reports. Note: people who had the role **Pastor** before this change no longer see plans, reports and Sunday teams before they are approved. They now receive the final report instead.
+The Approver can also read the final reports. Note: people who had the role **Pastor** before this change no longer see plans, reports and Sunday teams before they are approved. They now receive the final report instead.
 
 ### Step A – publish the new rules (needed)
 
@@ -584,7 +585,7 @@ These rules also fix an old mistake that blocked the **first** comment on a plan
 
 ### Step B – set the roles
 
-On the **People** page (Bishop): Pastor Kremers → Head reviewer, Simon → Approver, Rutzimbisha → Reviewer (sees and comments), Pastor Felix → Pastor (receives the final report), and tick **Receives the final report** for Fidel.
+On the **People** page (Bishop): Pastor Clemence → Head reviewer, Simon → Approver, Rutzimbisha → Reviewer, Pastor Felix → Pastor (receives the final report), and tick **Receives the final report** for Fidel.
 
 ## Files in this repository
 
