@@ -513,32 +513,22 @@ choose **Mark one person's email as confirmed**.
 
 The email you type is hidden in GitHub's public log.
 
-## 14. Website safety settings (Netlify)
+## 14. Website safety settings
 
-The app is now also at **https://elim-international-ministries.netlify.app**.
-The new file `netlify.toml` tells Netlify to send extra **safety headers** with
-every page. They tell the browser to only run code from this site and from
-Google/Firebase, to refuse to show the app inside another website (a trick
-used to make people tap hidden buttons), and to always use a secure
-connection. There is nothing to do: Netlify uses the file automatically.
-(GitHub Pages cannot send these headers, which is one reason to use the
-Netlify address.)
+The app tells the browser to only run code from its own site and from
+Google/Firebase, and refuses to open inside another website (a trick used to
+make people tap hidden buttons). These settings are inside `index.html`, so
+they work on GitHub Pages. There is nothing to do.
 
-Recommended once, in Firebase:
+Recommended once:
 
 1. **Authorized domains:** Firebase console > **Authentication > Settings >
-   Authorized domains > Add domain**, and add
-   `elim-international-ministries.netlify.app`. Remove any domain in that list
-   that you do not recognise (keep `localhost`, `elim-app-224f8.firebaseapp.com`,
-   `elim-app-224f8.web.app` and `terry-bit-202.github.io`).
-2. **2-step verification on your own Google, GitHub and Netlify accounts.**
-   Whoever controls these accounts controls the app. Turn on 2-step
-   verification in each one's security settings (Google: myaccount.google.com
-   > Security; GitHub: Settings > Password and authentication; Netlify: User
-   settings > Security).
-
-Later, when everyone uses the Netlify address, you can switch off the old
-GitHub Pages copy so there is only one address to protect.
+   Authorized domains**. Check that `terry-bit-202.github.io` is in the list.
+   Keep `localhost`, `elim-app-224f8.firebaseapp.com` and
+   `elim-app-224f8.web.app`. Remove any domain that you do not recognise.
+2. **2-step verification on your own Google and GitHub accounts.** Whoever
+   controls these accounts controls the app. (Google: myaccount.google.com >
+   Security; GitHub: Settings > Password and authentication.)
 
 ## 15. Department leaders can see approved Sunday teams
 
@@ -603,6 +593,21 @@ On the **People** page (Bishop): Pastor Clemence → Head reviewer, Simon → Ap
 
 **What you need to do:** nothing in Firebase. The rules did not change.
 
+## 18. The app lives on GitHub, not on Netlify
+
+The address of the app is **https://terry-bit-202.github.io/Elim/**. GitHub
+hosts it for free. Accounts, passwords and everything saved are in Firebase, so
+nothing is lost by changing address.
+
+1. Open the address above in Safari and sign in, to check that it works.
+2. Add it to your Home Screen, then delete the old icon.
+3. Send the address to everyone. People who still open the Netlify address see
+   a note at the top with a link to the new one.
+4. When everyone has moved, delete the Netlify project: Netlify > the project >
+   **Project configuration > General > Delete this project**. Then remove
+   `elim-international-ministries.netlify.app` from the Firebase authorized
+   domains (part 14).
+
 ---
 
 ## Files in this repository
@@ -616,4 +621,4 @@ On the **People** page (Bishop): Pastor Clemence → Head reviewer, Simon → Ap
 | `.github/workflows/announce.yml`, `tools/` | The free GitHub job that sends announcement and board message alerts (see part 5) |
 | `.github/workflows/two-step.yml`, `tools/two-step.mjs` | Turns on two-step login, or removes it from someone who lost their phone (see part 13) |
 | `qrcode.js` | Draws the QR picture when someone turns on two-step login (free, MIT license) |
-| `netlify.toml` | Safety settings for the Netlify website (see part 14) |
+| `netlify.toml` | Safety settings for the old Netlify address. Can be deleted once Netlify is switched off (see part 18) |
