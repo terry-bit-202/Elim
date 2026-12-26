@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#14213d">
-<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'">
+<!-- Safety settings (see SETUP.md, part 14): only load code from this site and from Google/Firebase. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.google.com https://www.recaptcha.net; connect-src 'self' https://*.googleapis.com https://www.gstatic.com https://www.google.com https://www.recaptcha.net https://api.getbible.net https://bible-api.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://www.google.com https://www.recaptcha.net https://*.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=2">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2">
@@ -129,8 +131,17 @@ nav button{position:relative}.badge{position:absolute;top:3px;left:calc(50% + 6p
 </style>
 </head>
 <body>
+<div id="moved" class="note sans" style="display:none;margin:0;padding:14px 16px;border-radius:0"></div>
 <div id="app"></div>
 <script>
+// The app may not be shown inside another website (stops tricks that make people tap hidden buttons).
+if(window.top!==window.self){document.documentElement.style.display='none';throw new Error('Elim cannot be opened inside another page')}
+// The old Netlify address tells people where the app lives now (see SETUP.md, part 18).
+var APP_HOME='https://terry-bit-202.github.io/Elim/';
+if(location.hostname==='elim-international-ministries.netlify.app'){
+  var mv=document.getElementById('moved');mv.style.display='block';
+  mv.innerHTML='<b>The Elim app has a new address.</b> Your account and password stay the same.<br><a href="'+APP_HOME+'" style="display:inline-block;margin:8px 0;font-weight:700">Open the new address</a><br>Then add it to your Home Screen again and delete this old icon.';
+}
 // ---------- storage (falls back to memory if blocked) ----------
 // ===== PASTE YOUR FIREBASE SETTINGS HERE (see SETUP.md) =====
 var FIREBASE_CONFIG={
@@ -671,7 +682,7 @@ function render(){
   var nav=navFor(u.role);
   if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];if(WANT_VIEW.split('-')[1])boardTab=WANT_VIEW.split('-')[1];WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   if(!nav.some(function(n){return n[0]===S.view})&&!(S.view==='minfo'&&can(u,'final')))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v16</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v17</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
   var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
   if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}
