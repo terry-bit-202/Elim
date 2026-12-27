@@ -6,7 +6,7 @@ The app is one web page (`index.html`). It keeps its information (people,
 plans, reports, prayers, appointments) in a free Google service called
 **Firebase**, project **elim-app-224f8**.
 
-The live app is at **https://terry-bit-202.github.io/Elim/**. Any change saved
+The live app is at **https://eliminternationalministries.org/**. Any change saved
 to the `main` branch on GitHub appears there a minute or two later.
 
 ---
@@ -69,7 +69,8 @@ page inside the app.
 ## 3. Other recommended settings in Firebase
 
 - **Authentication → Settings → Authorized domains**: keep only
-  `terry-bit-202.github.io`, `elim-app-224f8.firebaseapp.com` and `localhost`.
+  `eliminternationalministries.org`, `www.eliminternationalministries.org`,
+   `terry-bit-202.github.io`, `elim-app-224f8.firebaseapp.com` and `localhost`.
   This stops other websites from using your sign-in page.
 - **Authentication → Templates**: you can change the wording of the
   "reset your password" email.
@@ -242,7 +243,7 @@ scripts or copies of it that someone else runs.
 1. Go to <https://www.google.com/recaptcha/admin/create>. Sign in with the
    same Google account you use for Firebase.
 2. Label: `Elim app`. Type: **Score based (v3)**. Domain:
-   `terry-bit-202.github.io` (and your own domain later, if you buy one).
+   `eliminternationalministries.org`.
    Press **Submit**.
 3. You get two keys: a **site key** and a **secret key**. Keep the page open.
 4. In the Firebase console → **App Check** → **Apps** → click your web app →
@@ -261,6 +262,7 @@ scripts or copies of it that someone else runs.
    make sure **Email enumeration protection** is turned on. This stops people
    finding out which email addresses have accounts.
 2. **Authentication** → **Settings** → **Authorized domains**: keep only
+   `eliminternationalministries.org`, `www.eliminternationalministries.org`,
    `terry-bit-202.github.io`, `elim-app-224f8.firebaseapp.com`,
    `elim-app-224f8.web.app` and `localhost`. Delete anything else.
 3. The app now asks new members for passwords of at least 8 characters.
@@ -398,9 +400,9 @@ These are the things Google Play and the Apple App Store check inside the app.
 
 **Public pages** (anyone can open them without signing in; the stores ask for these web addresses):
 
-- Privacy Policy: `privacy.html` (today: https://terry-bit-202.github.io/Elim/privacy.html)
-- Terms of Use: `terms.html` (today: https://terry-bit-202.github.io/Elim/terms.html)
-- Delete your account: `delete.html` (today: https://terry-bit-202.github.io/Elim/delete.html). Google Play asks for this one in its "Data safety" form.
+- Privacy Policy: `privacy.html` (today: https://eliminternationalministries.org/privacy.html)
+- Terms of Use: `terms.html` (today: https://eliminternationalministries.org/terms.html)
+- Delete your account: `delete.html` (today: https://eliminternationalministries.org/delete.html). Google Play asks for this one in its "Data safety" form.
 
 When the church gets its own web address, the pages move with it (for example `https://yourdomain/privacy.html`).
 
@@ -523,7 +525,8 @@ they work on GitHub Pages. There is nothing to do.
 Recommended once:
 
 1. **Authorized domains:** Firebase console > **Authentication > Settings >
-   Authorized domains**. Check that `terry-bit-202.github.io` is in the list.
+   Authorized domains**. Check that `eliminternationalministries.org` and
+   `www.eliminternationalministries.org` are in the list.
    Keep `localhost`, `elim-app-224f8.firebaseapp.com` and
    `elim-app-224f8.web.app`. Remove any domain that you do not recognise.
 2. **2-step verification on your own Google and GitHub accounts.** Whoever
@@ -595,7 +598,7 @@ On the **People** page (Bishop): Pastor Clemence → Head reviewer, Simon → Ap
 
 ## 18. The app lives on GitHub, not on Netlify
 
-The address of the app is **https://terry-bit-202.github.io/Elim/**. GitHub
+The address of the app is **https://eliminternationalministries.org/**. GitHub
 hosts it for free. Accounts, passwords and everything saved are in Firebase, so
 nothing is lost by changing address.
 
@@ -608,6 +611,22 @@ nothing is lost by changing address.
    `elim-international-ministries.netlify.app` from the Firebase authorized
    domains (part 14).
 
+## 19. The web address eliminternationalministries.org
+
+The domain was bought at Porkbun on 27 December 2026. It must be renewed every
+year (keep auto-renew on), or the app loses its address.
+
+- **Porkbun > DNS:** one `ALIAS` record on `eliminternationalministries.org`
+  and one `CNAME` record with host `www`, both with the answer
+  `terry-bit-202.github.io`. Do not delete these. Email records can be added
+  next to them.
+- **GitHub > this repository > Settings > Pages:** Custom domain is
+  `eliminternationalministries.org`, with **Enforce HTTPS** ticked. GitHub saves
+  this in a file called `CNAME`. Do not delete that file.
+- The old address (terry-bit-202.github.io/Elim) forwards to the new one by
+  itself.
+- `robots.txt` and `sitemap.xml` tell Google which pages it may show.
+
 ---
 
 ## Files in this repository
@@ -616,6 +635,7 @@ nothing is lost by changing address.
 | --- | --- |
 | `index.html` | The whole app |
 | `privacy.html`, `terms.html`, `delete.html` | Public Privacy Policy, Terms of Use and delete-your-account pages (see part 11) |
+| `robots.txt`, `sitemap.xml` | Tell Google which public pages exist (see part 19) |
 | `firestore.rules` | Database security rules (see step 1) |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png`, `apple-touch-icon.png` | Let people install the app on their phone and show alerts |
 | `.github/workflows/announce.yml`, `tools/` | The free GitHub job that sends announcement and board message alerts (see part 5) |
