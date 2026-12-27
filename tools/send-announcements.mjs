@@ -9,7 +9,7 @@ import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 
-const APP_URL = process.env.APP_URL || 'https://terry-bit-202.github.io/Elim/';
+const APP_URL = process.env.APP_URL || 'https://eliminternationalministries.org/';
 const LOOK_BACK_HOURS = 36; // older announcements are never alerted
 const FORGET_PHONE_DAYS = 60; // phones that have not opened the app for this long are removed
 

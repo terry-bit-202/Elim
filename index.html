@@ -15,6 +15,8 @@
 <meta name="apple-mobile-web-app-title" content="Elim">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Elim International Ministries</title>
+<meta name="description" content="Elim International Ministries: a family of believers united to worship God, grow in the Word, serve one another and reach our communities with the love of Christ. Service times and member sign-in.">
+<link rel="canonical" href="https://eliminternationalministries.org/">
 <style>
 :root{--navy:#14213d;--navy2:#1d2f55;--gold:#c9973a;--cream:#faf6ee;--ink:#1c2233;--mut:#6b7385;--line:#e6dfd0;--ok:#2f7d5b;--warn:#b7791f;--bad:#b3423a}
 *{box-sizing:border-box}
@@ -137,7 +139,7 @@ nav button{position:relative}.badge{position:absolute;top:3px;left:calc(50% + 6p
 // The app may not be shown inside another website (stops tricks that make people tap hidden buttons).
 if(window.top!==window.self){document.documentElement.style.display='none';throw new Error('Elim cannot be opened inside another page')}
 // The old Netlify address tells people where the app lives now (see SETUP.md, part 18).
-var APP_HOME='https://terry-bit-202.github.io/Elim/';
+var APP_HOME='https://eliminternationalministries.org/';
 if(location.hostname==='elim-international-ministries.netlify.app'){
   var mv=document.getElementById('moved');mv.style.display='block';
   mv.innerHTML='<b>The Elim app has a new address.</b> Your account and password stay the same.<br><a href="'+APP_HOME+'" style="display:inline-block;margin:8px 0;font-weight:700">Open the new address</a><br>Then add it to your Home Screen again and delete this old icon.';
@@ -209,8 +211,10 @@ function renderLogin(){snowOn();
   '<div class="card">'+(login?
    '<label>Email</label><input id="le" type="email" autocomplete="username"><label>Password</label><input id="lp" type="password" autocomplete="current-password"><button class="btn gold" style="width:100%" onclick="doLogin()">Sign in</button><p style="text-align:center;margin:12px 0 0"><a href="#" class="meta" onclick="doReset();return false">Forgot password?</a></p>':
    '<label>Full name</label><input id="rn" autocomplete="name"><label>Date of birth</label><input id="rb" type="date" autocomplete="bday" max="'+todayISO()+'" onchange="ageHint()"><div id="rbh" class="meta" style="margin:-4px 0 8px">You must be at least '+MIN_AGE+' years old. We use this only to check your age and do not save it.</div><label>Email</label><input id="re" type="email" autocomplete="username"><label>Choose a password</label><input id="rp" type="password" autocomplete="new-password" oninput="pwHint(this.value,\'rph\')"><div id="rph">'+pwChecklist('')+'</div><label>Departments you would like to join (optional)</label>'+DEPTS.map(function(d){return '<label class="ck"><input type="checkbox" class="rj" value="'+esc(d)+'">'+esc(d)+'</label>'}).join('')+'<label class="ck" id="rgw" style="display:none"><input type="checkbox" id="rg"><span>My parent or guardian agrees to me using this app.</span></label><label class="ck"><input type="checkbox" id="rt"><span>I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms of Use</a> and have read the <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label><button class="btn gold" style="width:100%" onclick="doReg()">Create my account</button>')+
-  '<p id="lerr" class="meta" style="color:var(--bad);margin:8px 0 0"></p>'+(LOGIN_NOTE?'<p class="meta" style="color:var(--ok);margin:8px 0 0">'+esc(LOGIN_NOTE)+'</p>':'')+'</div>'+legalLinks()+'</div>';LOGIN_NOTE='';
+  '<p id="lerr" class="meta" style="color:var(--bad);margin:8px 0 0"></p>'+(LOGIN_NOTE?'<p class="meta" style="color:var(--ok);margin:8px 0 0">'+esc(LOGIN_NOTE)+'</p>':'')+'</div>'+publicCard()+legalLinks()+'</div>';LOGIN_NOTE='';
 }
+// Short public text under the sign-in form, so visitors and Google can see who we are.
+function publicCard(){return '<div class="card"><h2 style="margin-top:0">Elim International Ministries</h2><p>'+ABOUT+'</p><p><b>Our vision:</b> '+VISION+'</p><h3>Service times</h3><p>'+TIMES+'</p><p>Email: <a href="mailto:elimministry311@gmail.com">elimministry311@gmail.com</a></p></div>'}
 // ---------- privacy policy, terms of use and age rule ----------
 // privacy.html and terms.html are public pages (no sign-in needed), as the app stores require.
 // People must be 13 or older to join; from 13 to 17 a parent or guardian must agree.
@@ -682,7 +686,7 @@ function render(){
   var nav=navFor(u.role);
   if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];if(WANT_VIEW.split('-')[1])boardTab=WANT_VIEW.split('-')[1];WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   if(!nav.some(function(n){return n[0]===S.view})&&!(S.view==='minfo'&&can(u,'final')))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v17</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v18</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
   var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
   if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}
@@ -692,6 +696,8 @@ function render(){
 // ---------- views ----------
 var VIEWS={};
 VIEWS.minfo=minfoView;
+var ABOUT='A family of believers united to worship God, grow in the Word, serve one another and reach our communities with the love of Christ.';
+var TIMES='Sunday service: 14:30 – 17:30<br>Wednesday service: 15:00 – 18:00<br>Wednesday, the Bishop receives people: 13:00 – 15:00';
 var VISION='Inspiring people to be who God created them to be. Helping them to find their place, develop their faith, and live their potential.';
 var MISSIONS=[
  ['Evangelism','We are committed to publicly preaching the Gospel, sharing the message and teachings of Jesus Christ, following the laws of the country and the regulations of the cities.','Matthew 5:15-16'],
@@ -733,9 +739,9 @@ VIEWS.home=function(u){
   return h;
 };
 VIEWS.info=function(u){
-  return '<h2>About the ministry</h2><div class="card"><h3>Elim International Ministries</h3><p>A family of believers united to worship God, grow in the Word, serve one another and reach our communities with the love of Christ.</p></div>'+
+  return '<h2>About the ministry</h2><div class="card"><h3>Elim International Ministries</h3><p>'+ABOUT+'</p></div>'+
   visionMissionCard()+
-  '<div class="card"><h3>Service times</h3><p>Sunday service: 14:30 – 17:30<br>Wednesday service: 15:00 – 18:00<br>Wednesday, the Bishop receives people: 13:00 – 15:00</p></div>'+
+  '<div class="card"><h3>Service times</h3><p>'+TIMES+'</p></div>'+
   '<div class="card"><h3>Departments</h3><p>'+DEPTS.map(function(d){return '<span class="tag" style="margin:0 4px 6px 0">'+esc(d)+'</span>'}).join('')+'</p></div>'+
   '<div class="card"><h3>Contact</h3><p>Email: <a href="mailto:elimministry311@gmail.com">elimministry311@gmail.com</a></p><p class="meta">Add phone and address here.</p></div>'+'<div class="card"><h3>Follow us</h3>'+socialLinks()+'</div>'+joinCard2(u)+blockedCard()+myInfoCard()+'<div class="card"><h3>My account</h3><p class="meta">You can delete your account at any time.</p><button class="btn sm ghost" style="color:var(--bad)" onclick="DEL_OPEN=true;render()">Delete my account</button></div>'+legalLinks();
 };
