@@ -616,10 +616,10 @@ nothing is lost by changing address.
 The domain was bought at Porkbun on 27 December 2026. It must be renewed every
 year (keep auto-renew on), or the app loses its address.
 
-- **Porkbun > DNS:** four `A` records with an empty host (`185.199.108.153`,
-  `185.199.109.153`, `185.199.110.153`, `185.199.111.153`) and one `CNAME`
-  record with host `www` and answer `terry-bit-202.github.io`. Do not delete
-  these. Email records can be added next to them.
+- **Porkbun > DNS:** one `ALIAS` record on `eliminternationalministries.org`
+  and one `CNAME` record with host `www`, both with the answer
+  `terry-bit-202.github.io`. Do not delete these. Email records can be added
+  next to them.
 - **GitHub > this repository > Settings > Pages:** Custom domain is
   `eliminternationalministries.org`, with **Enforce HTTPS** ticked. GitHub saves
   this in a file called `CNAME`. Do not delete that file.
