@@ -626,6 +626,9 @@ year (keep auto-renew on), or the app loses its address.
 - The old address (terry-bit-202.github.io/Elim) forwards to the new one by
   itself.
 - `robots.txt` and `sitemap.xml` tell Google which pages it may show.
+- The logo beside the church's name in Google comes from `icon-192.png` and
+  `favicon.ico`. Keep their names the same. Google can take from a few days to
+  several weeks to show a new logo, and it does not promise to show one.
 
 ---
 
@@ -637,7 +640,7 @@ year (keep auto-renew on), or the app loses its address.
 | `privacy.html`, `terms.html`, `delete.html` | Public Privacy Policy, Terms of Use and delete-your-account pages (see part 11) |
 | `robots.txt`, `sitemap.xml` | Tell Google which public pages exist (see part 19) |
 | `firestore.rules` | Database security rules (see step 1) |
-| `manifest.webmanifest`, `sw.js`, `icon-*.png`, `apple-touch-icon.png` | Let people install the app on their phone and show alerts |
+| `manifest.webmanifest`, `sw.js`, `icon-*.png`, `apple-touch-icon.png`, `favicon.ico` | Let people install the app on their phone and show alerts |
 | `.github/workflows/announce.yml`, `tools/` | The free GitHub job that sends announcement and board message alerts (see part 5) |
 | `.github/workflows/two-step.yml`, `tools/two-step.mjs` | Turns on two-step login, or removes it from someone who lost their phone (see part 13) |
 | `qrcode.js` | Draws the QR picture when someone turns on two-step login (free, MIT license) |
