@@ -669,9 +669,27 @@ function startSession(user){
   },showErr);
 }
 function stopSession(){if(SELF){try{SELF()}catch(e){}SELF=null}if(PROF_UNSUB){try{PROF_UNSUB()}catch(e){}PROF_UNSUB=null}S.myProf=undefined;INFO_OPEN=false;unsubAll();resetData();S.me=null;S.myDoc=null;S.view='home'}
+// New information redraws the page. Remember what the person typed or chose but
+// has not sent yet, and put it back, so a half-written form is never lost.
+function draftKey(){return [S.me,S.view,boardTab,roTab].join()}
+function keepDrafts(){
+  var d={key:draftKey(),v:[]};
+  document.querySelectorAll('#main input[id],#main textarea[id],#main select[id]').forEach(function(e){
+    if(e.disabled||e.type==='file')return;
+    if(e.type==='checkbox'||e.type==='radio'){if(e.checked!==e.defaultChecked)d.v.push([e.id,'checked',e.checked]);return}
+    var was=e.tagName==='SELECT'?(([].slice.call(e.options).find(function(o){return o.defaultSelected})||e.options[0]||{}).value):e.defaultValue;
+    if(e.value!==was)d.v.push([e.id,'value',e.value]);
+  });
+  return d;
+}
+function putDrafts(d){
+  if(!d.v.length||d.key!==draftKey())return;
+  d.v.forEach(function(x){var e=document.getElementById(x[0]);if(e&&!e.disabled)e[x[1]]=x[2]});
+  if($('#rp_bal'))calcBal();
+}
 function refresh(force){
   if(!force){var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;if(S.view==='bible'&&BIB.mode==='read')return}
-  render();
+  var d=keepDrafts();render();putDrafts(d);
 }
 if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 window.boot=function(){
@@ -703,7 +721,7 @@ function render(){
   var nav=navFor(u.role);
   if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];if(WANT_VIEW.split('-')[1])boardTab=WANT_VIEW.split('-')[1];WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   if(!nav.some(function(n){return n[0]===S.view})&&!(S.view==='minfo'&&can(u,'final')))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v18</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v19</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
   var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
   if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}
@@ -918,13 +936,13 @@ function addPlan(){
   var acts=items.map(function(r){return r.a+' ('+r.d+')'+(r.w?' - '+r.w:'')+' - '+eur(r.c)+(r.f?' ('+FUNDS[r.f]+')':'')+' - Expected attendance: '+r.e+' - Goal: '+r.g}).join('\n');
   var expT=items.reduce(function(s,r){return s+r.e},0);
   var doc={by:S.me,month:PLP.m,upto:addMon(PLP.m,PLP.n-1),dept:$('#pl_d').value,goals:$('#pl_g').value.trim(),items:items,acts:acts,budget:String(Math.round(total*100)/100),exp:String(expT),support:$('#pl_s').value,status:'submitted',comments:[],createdAt:Date.now()};
-  var saved=ROWS.pl,b=FB.writeBatch(FB.db),used={};
+  var saved=ROWS.pl,sg=$('#pl_g').value,ss=$('#pl_s').value,b=FB.writeBatch(FB.db),used={};
   b.set(FB.doc(FB.db,'plans',newId('plans')),doc);
   rows.forEach(function(r){var m=monthOf(r.d),free=freeSlots(m).filter(function(x){return !used[x]}),sid=free[0];used[sid]=1;
     b.set(FB.doc(FB.db,'days',r.d),{date:r.d,month:m,dept:doc.dept,by:S.me,act:r.a.trim().slice(0,300),slot:sid,createdAt:Date.now()});
     b.set(FB.doc(FB.db,'slots',sid),{month:m,date:r.d,by:S.me,createdAt:Date.now()})});
   ROWS.pl=[{a:'',d:'',w:'',c:'',e:'',g:'',f:''}];
-  put(b.commit().catch(function(){ROWS.pl=saved;render();throw {friendly:true,message:'One of your dates was just booked by someone else. Please check the Booked dates list and choose another day.'}}),'Action plan submitted and dates booked. Thank you!');
+  put(b.commit().catch(function(){ROWS.pl=saved;render();if($('#pl_g')){$('#pl_g').value=sg;$('#pl_s').value=ss}throw {friendly:true,message:'One of your dates was just booked by someone else. Please check the Booked dates list and choose another day.'}}),'Action plan submitted and dates booked. Thank you!');
 }
 function addReport(){
   if(!chk('rp_d','Please choose your department.')||!chk('rp_a','Please describe what was accomplished.'))return;
