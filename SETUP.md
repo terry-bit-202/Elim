@@ -687,11 +687,35 @@ How it works:
 
 ---
 
+## 22. French and Kinyarwanda
+
+The app speaks English, French and Kinyarwanda. There is nothing to set up, and
+the database rules do not change.
+
+- The app starts in the language of the phone when that is French or
+  Kinyarwanda, and otherwise in English.
+- Anyone can change it: the language buttons on the sign-in page, the 🌐 button
+  at the top of the app, or **Language** on the Ministry page. The phone
+  remembers the choice.
+- What people write themselves (announcements, messages, reports) is not
+  translated.
+- In French, the verses come from the Louis Segond 1910 Bible. Kinyarwanda
+  Bibles may not be copied into the app, so there is a button that opens the
+  chapter on Bible.com.
+
+To correct a translation, open `lang.js` (or `lang-legal.js` for the privacy,
+terms and delete-account pages), search for the wrong words and change them.
+After each English text comes the French and then the Kinyarwanda. Keep signs
+like `{}`: the app puts a name or a number there.
+
+---
+
 ## Files in this repository
 
 | File | What it is |
 | --- | --- |
 | `index.html` | The whole app |
+| `lang.js`, `lang-legal.js` | The French and Kinyarwanda words (see part 22) |
 | `privacy.html`, `terms.html`, `delete.html` | Public Privacy Policy, Terms of Use and delete-your-account pages (see part 11) |
 | `robots.txt`, `sitemap.xml` | Tell Google which public pages exist (see part 19) |
 | `firestore.rules` | Database security rules (see step 1) |
