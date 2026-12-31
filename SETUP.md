@@ -60,6 +60,8 @@ hand once:
 1. In Firebase, open **Firestore Database → Data**.
 2. Click the **users** collection, then find your own entry (it shows your name).
 3. Click the **role** field, change the value to `bishop`, and save.
+4. If there is an **ok** field, change it to `true` (new people otherwise wait
+   for approval, see part 20). Then set up two-step login when the app asks.
 
 After that, the Bishop can give everyone else their role from the **People**
 page inside the app.
@@ -629,6 +631,33 @@ year (keep auto-renew on), or the app loses its address.
 - The logo beside the church's name in Google comes from `icon-192.png` and
   `favicon.ico`. Keep their names the same. Google can take from a few days to
   several weeks to show a new logo, and it does not promise to show one.
+
+---
+
+## 20. Approving new people, two-step login in the database, and the Bishop's role
+
+Do these in this order:
+
+1. Merge the pull request and wait about 5 minutes.
+2. Open the app as Bishop. If it says **Please sign in once more**, sign in with
+   your password and the code from your authenticator app. The Home page must
+   open normally before you go on.
+3. Publish the new rules: copy everything in `firestore.rules`, then Firebase
+   console > **Firestore Database > Rules**, delete the old text, paste, and
+   press **Publish**.
+
+What changes:
+
+- **New people wait for approval.** They fill in the member form and then see a
+  waiting page. The Bishop sees them on Home and on the **People** page, and taps
+  **Approve** or **Do not approve**. Everyone who joined before stays approved.
+- **Bishop and Full access need the code.** The database gives them their
+  powers only when they signed in with the authenticator code.
+- **A Bishop cannot change their own role.** To hand over, make the new person
+  Bishop first. After they have set up two-step login, they change your role.
+
+If anything goes wrong after publishing, Firebase keeps the older rules in the
+list beside the rules text. Pick the one before and publish it again.
 
 ---
 
