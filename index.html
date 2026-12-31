@@ -340,10 +340,36 @@ function doChangePw(){
 var TWO_STEP_ON=true;
 var TWO_STEP_MUST=['bishop','senior'];
 var TWO_APP='Elim International Ministries';
-var MFA_RES=null,MFA_EMAIL='',MFA_WEAK=false,TWO_OPEN=false,TWO_SKIP=false,TWO={};
+var MFA_RES=null,MFA_EMAIL='',MFA_WEAK=false,TWO_OPEN=false,TWO={},CODE_OK=null;
 function twoFactors(){var u=window.FB&&FB.auth&&FB.auth.currentUser;try{return u?FB.multiFactor(u).enrolledFactors:[]}catch(e){return []}}
 function hasTwoStep(){return twoFactors().length>0}
-function twoMust(u){return TWO_STEP_ON&&!TWO_SKIP&&!!u&&TWO_STEP_MUST.indexOf(u.role)>=0&&!hasTwoStep()}
+function twoNeeds(u){return TWO_STEP_ON&&!!u&&TWO_STEP_MUST.indexOf(u.role)>=0}
+function twoMust(u){return twoNeeds(u)&&!hasTwoStep()}
+// The database gives Bishop and Full access powers only to someone who signed in
+// WITH the code. CODE_OK: null = still checking, true/false = with/without the code.
+function checkCode(user){return user.getIdTokenResult().then(function(t){return !!t.signInSecondFactor}).catch(function(){return null})}
+// Two-step login is on, but this sign-in is from before it was turned on.
+function renderAgainPage(){
+  $('#app').innerHTML='<div class="login"><img src="'+LOGO+'" alt="Elim International Ministries logo" style="width:100%;border-radius:14px;margin-bottom:12px"><div class="card" id="ag_card"><h3>Please sign in once more</h3><p class="meta">To protect the church\'s private information, the Bishop and people with full access must sign in with the code from their authenticator app. You only do this once on each device.</p><button class="btn gold" style="width:100%" onclick="logout()">Sign in again</button></div></div>';
+}
+// ---------- new people wait for the Bishop's approval ----------
+// ok:false = waiting. Accounts from before this existed have no "ok" and count as approved.
+function isWaiting(u){return !!u&&u.ok===false}
+function waitingList(){return S.users.filter(function(x){return isWaiting(x)&&!x.no})}
+function renderWaitPage(u){
+  $('#app').innerHTML='<div class="login"><img src="'+LOGO+'" alt="Elim International Ministries logo" style="width:100%;border-radius:14px;margin-bottom:12px"><div class="card" id="wt_card"><h3>Thank you, '+esc(String(u.name||'').split(' ')[0])+'!</h3><p>Your account is waiting for approval by the Bishop. This keeps our members\' information safe.</p><p class="meta">This page opens the app by itself once you are approved. You can also close it and come back later. Questions? Email <a href="mailto:elimministry311@gmail.com">elimministry311@gmail.com</a>.</p><button class="btn" style="width:100%" onclick="logout()">Sign out</button><p style="text-align:center;margin:12px 0 0"><a href="#" class="meta" onclick="DEL_OPEN=true;render();return false">Delete my account</a></p></div>'+legalLinks()+'</div>';
+}
+function approve(id){put(FB.updateDoc(FB.doc(FB.db,'users',id),{ok:true,no:false}),'Approved. They can use the app now.')}
+function refuse(id){if(!confirm('Do not let '+nameOf(id)+' in? They will not see anything in the app. You can still approve them later.'))return;put(FB.updateDoc(FB.doc(FB.db,'users',id),{no:true}),'Not approved.')}
+function waitRow(x){
+  var p=S.profs.find(function(y){return y.id===x.id}),j=S.joins.filter(function(y){return y.by===x.id}).map(function(y){return y.dept});
+  return '<div class="card" style="border-left:4px solid var(--gold)"><b>'+esc(x.name)+'</b><p class="meta">'+(p?(p.name!==x.name?'Name on the form: '+esc(p.name)+'<br>':'')+'Phone: '+esc(p.phone)+'<br>Email: '+esc(p.email)+'<br>Address: '+esc(p.address):'Has not filled in the member form yet.')+(j.length?'<br>Wants to join: '+esc(j.join(', ')):'')+'</p><button class="btn sm ok" onclick="approve(\''+sid(x.id)+'\')">Approve</button>'+(x.no?'':'<button class="btn sm bad" onclick="refuse(\''+sid(x.id)+'\')">Do not approve</button>')+'</div>';
+}
+function waitingCard(){
+  var w=waitingList(),n=S.users.filter(function(x){return isWaiting(x)&&x.no});
+  return (w.length?'<h2>New people waiting for approval</h2><p class="meta">Anyone can type any name. Approve only people you know, or call them first.</p>'+w.map(waitRow).join(''):'')+
+    (n.length?'<details style="margin-bottom:12px"><summary class="meta">Not approved ('+n.length+')</summary>'+n.map(waitRow).join('')+'</details>':'');
+}
 function codeInput(id){return '<input id="'+id+'" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" style="letter-spacing:4px;font-size:20px;text-align:center">'}
 function cleanCode(v){return String(v||'').replace(/\D/g,'')}
 function codeField(id){return hasTwoStep()?'<label>Code from your authenticator app</label>'+codeInput(id):''}
@@ -429,8 +455,7 @@ function twoErr(e){
   if(c==='auth/invalid-credential'||c==='auth/wrong-password'){l.textContent='Your password is not correct.';return}
   if(c==='auth/invalid-verification-code'){l.textContent='That code is not correct. Use the newest code (it changes every 30 seconds).';return}
   if(c==='auth/operation-not-allowed'||c==='auth/admin-restricted-operation'){
-    TWO_SKIP=true;l.textContent='Two-step login is not switched on in Firebase yet (SETUP.md part 13). You can use the app for now.';
-    setTimeout(function(){TWO_OPEN=false;TWO={};render()},4000);return}
+    l.textContent='Two-step login is not switched on in Firebase (see SETUP.md part 13). Please ask the person who looks after the app.';return}
   if(c==='auth/unverified-email'){TWO={};renderTwoPage(twoMust(me()));return}
   if(c==='auth/requires-recent-login'){TWO={};renderTwoPage(twoMust(me()));var x=$('#lerr');if(x)x.textContent='For your safety, please type your password again.';return}
   l.textContent=errMsg(e);
@@ -462,7 +487,10 @@ function doTwoOn(){
   if(code.length!==6){l.textContent='Type the 6-digit code from the app.';return}
   l.style.color='var(--mut)';l.textContent='Checking...';
   FB.multiFactor(FB.auth.currentUser).enroll(FB.TotpMultiFactorGenerator.assertionForEnrollment(TWO.secret,code),'Authenticator app').then(function(){
-    TWO={};TWO_OPEN=false;flash('Two-step login is now on. Keep your authenticator app on your phone.');render();
+    TWO={};TWO_OPEN=false;
+    // The Bishop and Full access people sign in again, this time with the code.
+    if(twoNeeds(me())){LOGIN_NOTE='Two-step login is now on. Please sign in again with your password and the code from your authenticator app.';logout();return}
+    flash('Two-step login is now on. Keep your authenticator app on your phone.');render();
   }).catch(twoErr);
 }
 function doTwoOff(){
@@ -531,7 +559,12 @@ function saveInfo(){
 function watchMyProf(uidv){
   if(PROF_UNSUB){try{PROF_UNSUB()}catch(e){}}
   S.myProf=undefined;
-  PROF_UNSUB=FB.onSnapshot(FB.doc(FB.db,'profiles',uidv),function(s){S.myProf=s.exists()?s.data():null;refresh(true)},function(e){console.warn(e);S.myProf='err';refresh(true)});
+  PROF_UNSUB=FB.onSnapshot(FB.doc(FB.db,'profiles',uidv),function(s){
+    if(s.exists()){S.myProf=s.data();refresh(true);return}
+    if(!s.metadata.fromCache){S.myProf=null;refresh(true);return}
+    // Only the phone's saved copy says "not filled in": check before asking again.
+    FB.getDocFromServer(s.ref).then(function(t){if(S.me===uidv){S.myProf=t.exists()?t.data():null;refresh(true)}}).catch(function(){if(S.me===uidv&&S.myProf===undefined){S.myProf='err';refresh(true)}});
+  },function(e){console.warn(e);S.myProf='err';refresh(true)});
 }
 function myInfoCard(){
   if(S.myProf==='err')return '';
@@ -659,16 +692,41 @@ function startSession(user){
   S.me=user.uid;S.myDoc=null;S._key='';if(!newsSeen())lsSet('elim_news_seen',String(Date.now()));NEWS_BASE=newsSeen();ALERT_INIT=false;BOARD_BASE=Date.now();BOARD_ALERTED={};setTimeout(registerPush,3000);
   watchMyProf(user.uid);
   SELF=FB.onSnapshot(FB.doc(FB.db,'users',user.uid),function(snap){
-    if(!snap.exists()){
-      FB.setDoc(FB.doc(FB.db,'users',user.uid),{name:PENDING_NAME||(user.email||'Member').split('@')[0],role:'member',dept:'',conf:false,book:false}).catch(showErr);return}
+    if(!snap.exists()){makeProfile(user);return}
     var d=snap.data();d.id=user.uid;S.myDoc=d;
-    if(PENDING_JOIN.length){var lst=PENDING_JOIN;PENDING_JOIN=[];joinDepts(lst,d.name)}
-    var key=[d.role,!!d.conf,!!d.book,d.dept||'',d.board||''].join();
-    if(key!==S._key){S._key=key;unsubAll();resetData();subscribeAll(d)}
+    openData(d);
     refresh(true);
   },showErr);
+  (function look(){checkCode(user).then(function(ok){if(S.me!==user.uid)return;if(ok===null){setTimeout(function(){if(S.me===user.uid)look()},5000);return}CODE_OK=ok;if(S.myDoc){openData(S.myDoc);refresh(true)}})})();
 }
-function stopSession(){if(SELF){try{SELF()}catch(e){}SELF=null}if(PROF_UNSUB){try{PROF_UNSUB()}catch(e){}PROF_UNSUB=null}S.myProf=undefined;INFO_OPEN=false;unsubAll();resetData();S.me=null;S.myDoc=null;S.view='home'}
+// Saves a new person as waiting for approval (ok:false). Tried once per sign-in only.
+var MADE='';
+function makeProfile(user){
+  if(MADE===user.uid)return;MADE=user.uid;
+  var ref=FB.doc(FB.db,'users',user.uid);
+  // This phone's saved copy can be out of date, so ask the database first.
+  FB.getDocFromServer(ref).then(function(s){
+    if(S.me!==user.uid)return;
+    if(s.exists()){MADE='';if(!S.myDoc){var x=s.data();x.id=user.uid;S.myDoc=x;openData(x);refresh(true)}return}
+    return approvalOn().then(function(on){
+      if(S.me!==user.uid)return;
+      var d={name:(PENDING_NAME||(user.email||'Member').split('@')[0]).slice(0,100),role:'member',dept:'',conf:false,book:false};
+      if(on)d.ok=false;
+      return FB.setDoc(ref,d).then(function(){PENDING_NAME='';var l=PENDING_JOIN;PENDING_JOIN=[];if(l.length&&S.me===user.uid)joinDepts(l,d.name)}).catch(showErr);
+    });
+  }).catch(function(){setTimeout(function(){if(S.me===user.uid&&!S.myDoc){MADE='';makeProfile(user)}},5000)});
+}
+// Are the rules with approval published yet (SETUP.md part 20)? Older rules refuse this question.
+function approvalOn(){return FB.getDocFromServer(FB.doc(FB.db,'meta','approval')).then(function(){return true},function(e){if(e&&e.code==='permission-denied')return false;throw e})}
+// Loads the church data, but only what this person may see: nothing while waiting for
+// approval, and nothing yet for a Bishop / Full access person who did not use the code.
+function openData(d){
+  var may=!isWaiting(d)&&!(twoNeeds(d)&&CODE_OK!==true);
+  var key=[may,d.role,!!d.conf,!!d.book,d.dept||'',d.board||'',!!d.fin].join();
+  if(key===S._key)return;S._key=key;unsubAll();resetData();
+  if(may){subscribeAll(d);registerPush()}
+}
+function stopSession(){CODE_OK=null;MADE='';if(SELF){try{SELF()}catch(e){}SELF=null}if(PROF_UNSUB){try{PROF_UNSUB()}catch(e){}PROF_UNSUB=null}S.myProf=undefined;INFO_OPEN=false;unsubAll();resetData();S.me=null;S.myDoc=null;S.view='home'}
 // New information redraws the page. Remember what the person typed or chose but
 // has not sent yet, and put it back, so a half-written form is never lost.
 function draftKey(){return [S.me,S.view,boardTab,roTab].join()}
@@ -705,7 +763,7 @@ function navFor(r){
   if(r==='leader')base.push(['plan','📝','Action plan'],['report','📊','Reports'],['roster','👥','Sunday team'],['members','🤝','New members',newJoins(u)]);
   if(BOARDS[u.board])base.splice(1,0,['boards','🏛','Boards',S.view==='boards'?0:newBoardMsgs(u)]);
   if(can(u,'work')||can(u,'finrep')||can(u,'conf')||can(u,'appt'))base.push(['review','✔','Review']);
-  if(can(u,'admin'))base.push(['members','🤝','Members',newJoins(u)],['news','📢','Announce'],['people','👥','People']);
+  if(can(u,'admin'))base.push(['members','🤝','Members',newJoins(u)],['news','📢','Announce'],['people','👥','People',waitingList().length]);
   return base;
 }
 function render(){
@@ -716,12 +774,17 @@ function render(){
   // Keep what the person has typed: do not redraw the form while it is open.
   if(S.myProf===null||INFO_OPEN){if(!$('#mi_n'))renderInfoPage(S.myProf===null);return}
   if(TWO_OPEN||twoMust(u)){if(!$('#tw_card'))renderTwoPage(twoMust(u));return}
-  if(PW_OPEN){renderPwPage(false);return}
-  if(DEL_OPEN){renderDelPage();return}
+  if(twoNeeds(u)&&CODE_OK!==true){
+    if(CODE_OK===false)renderAgainPage();
+    else $('#app').innerHTML='<div class="login"><p class="empty">Loading...</p><p style="text-align:center"><a href="#" class="meta" onclick="logout();return false">Sign out</a></p></div>';
+    return}
+  if(PW_OPEN){if(!$('#pn'))renderPwPage(false);return}
+  if(DEL_OPEN){if(!$('#dp'))renderDelPage();return}
+  if(isWaiting(u)){renderWaitPage(u);return}
   var nav=navFor(u.role);
   if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];if(WANT_VIEW.split('-')[1])boardTab=WANT_VIEW.split('-')[1];WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   if(!nav.some(function(n){return n[0]===S.view})&&!(S.view==='minfo'&&can(u,'final')))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v19</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v20</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
   var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
   if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}
@@ -757,6 +820,7 @@ VIEWS.home=function(u){
     if(can(u,'conf'))tiles.push([S.prayers.filter(function(a){return a.status==='new'}).length,'New prayer requests']);
   }
   if(u.role==='bishop')tiles.push([newJoins(u),'New join requests']);
+  if(u.role==='bishop'&&waitingList().length)h+='<div class="card" style="border-left:4px solid var(--gold)"><b>👋 '+waitingList().length+(waitingList().length===1?' new person is':' new people are')+' waiting for your approval</b><br><button class="btn sm gold" onclick="go(\'people\')">Check now</button></div>';
   if(u.role==='bishop'&&newFlags()>0)h+='<div class="card" style="border-left:4px solid var(--bad)"><b>⚠️ '+newFlags()+(newFlags()===1?' message was':' messages were')+' reported</b><br><button class="btn sm gold" onclick="go(\'people\')">Check now</button></div>';
   if(BOARDS[u.board]&&newBoardMsgs(u)>0)h+='<div class="card" style="border-left:4px solid var(--gold)"><b>🏛 '+newBoardMsgs(u)+(newBoardMsgs(u)===1?' new board message':' new board messages')+'</b><br><button class="btn sm gold" onclick="go(\'boards\')">Open Boards</button></div>';
   if(u.role==='leader'&&newJoins(u)>0)h+='<div class="card" style="border-left:4px solid var(--gold)"><b>🔔 '+newJoins(u)+(newJoins(u)===1?' new member wants':' new members want')+' to join '+esc(u.dept)+'</b><br><button class="btn sm gold" onclick="go(\'members\')">View and welcome</button></div>';
@@ -983,7 +1047,7 @@ function apptDo(id,st){put(FB.updateDoc(FB.doc(FB.db,'appts',id),{status:st,repl
 function prayDone(id){put(FB.updateDoc(FB.doc(FB.db,'prayers',id),{status:'prayed'}))}
 function addNews(){var t=$('#nw_t').value.trim(),b=$('#nw_b').value.trim();if(!t||!b){alert2('Add a title and message.');return}var nid=newId('news');MY_NEWS[nid]=1;put(FB.setDoc(FB.doc(FB.db,'news',nid),{date:new Date().toISOString().slice(0,10),title:t,body:b,createdAt:Date.now()}),'Announcement published.')}
 function delNews(id){put(FB.deleteDoc(FB.doc(FB.db,'news',id)))}
-function setRole(id,r){if(id===S.me&&r!=='bishop'&&!confirm('You are about to remove your own Bishop access. You will no longer be able to manage people. Continue?')){render();return}FB.updateDoc(FB.doc(FB.db,'users',id),{role:r}).catch(showErr)}
+function setRole(id,r){if(id===S.me){alert2('Only another Bishop can change your role.');return}FB.updateDoc(FB.doc(FB.db,'users',id),{role:r}).catch(showErr)}
 function setConf(id,v){FB.updateDoc(FB.doc(FB.db,'users',id),{conf:v}).catch(showErr)}
 function setFin(id,v){FB.updateDoc(FB.doc(FB.db,'users',id),{fin:v}).catch(showErr)}
 function setBook(id,v){FB.updateDoc(FB.doc(FB.db,'users',id),{book:v}).catch(showErr)}
@@ -1541,9 +1605,9 @@ VIEWS.bible=function(u){
   return h;
 };
 VIEWS.people=function(){
-  var h=flagsCard()+'<h2>People &amp; roles</h2><p class="meta">Assign roles so each person sees the right tools.</p>'+
+  var h=waitingCard()+flagsCard()+'<h2>People &amp; roles</h2><p class="meta">Assign roles so each person sees the right tools.</p>'+
   '<div class="note" style="margin:0 0 12px"><b>How plans, reports and Sunday teams are reviewed</b><br>1. Department leaders send them.<br>2. The <b>Head reviewer</b>, the <b>Approver</b> and the <b>Reviewer</b> see them first. All three can approve or return plans and reports.<br>3. Sunday teams stay with the Head reviewer and the Approver.<br>4. The Head reviewer and the Reviewer send the final report (all approved reports and action plans) to the Bishop, the Pastors who receive the final report, and anyone ticked "Receives the final report".</div>';
-  h+=S.users.map(function(x){return '<div class="card"><b>'+esc(x.name)+'</b><div class="row"><div><label>Role</label><select onchange="setRole(\''+sid(x.id)+'\',this.value)">'+Object.keys(ROLES).map(function(r){return '<option value="'+r+'"'+(x.role===r?' selected':'')+'>'+ROLES[r]+'</option>'}).join('')+'</select></div><div><label>Department</label><select onchange="setDept(\''+sid(x.id)+'\',this.value)"><option value="">-</option>'+DEPTS.map(function(d){return '<option'+(x.dept===d?' selected':'')+'>'+esc(d)+'</option>'}).join('')+'</select></div></div>'+boardSelect(x)+(x.role==='bishop'||x.role==='senior'?'':'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.conf?' checked':'')+' onchange="setConf(\''+sid(x.id)+'\',this.checked)">Can see confidential pastoral items (appointments, private prayers)</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.book||x.conf?' checked':'')+(x.conf?' disabled':'')+' onchange="setBook(\''+sid(x.id)+'\',this.checked)">Members can book appointments with this person</label>')+(x.role==='bishop'||x.role==='senior'||x.role==='pastor'?'':'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.fin?' checked':'')+' onchange="setFin(\''+sid(x.id)+'\',this.checked)">Receives the final report (for example the secretary of the Representative Board)</label>')+'</div>'}).join('');
+  h+=S.users.filter(function(x){return !isWaiting(x)}).map(function(x){var own=x.id===S.me;return '<div class="card"><b>'+esc(x.name)+'</b>'+(own?'<p class="meta">This is you. Only another Bishop can change your role, so the church is never left without a Bishop.</p>':'')+'<div class="row"><div><label>Role</label><select'+(own?' disabled':'')+' onchange="setRole(\''+sid(x.id)+'\',this.value)">'+Object.keys(ROLES).map(function(r){return '<option value="'+r+'"'+(x.role===r?' selected':'')+'>'+ROLES[r]+'</option>'}).join('')+'</select></div><div><label>Department</label><select onchange="setDept(\''+sid(x.id)+'\',this.value)"><option value="">-</option>'+DEPTS.map(function(d){return '<option'+(x.dept===d?' selected':'')+'>'+esc(d)+'</option>'}).join('')+'</select></div></div>'+boardSelect(x)+(x.role==='bishop'||x.role==='senior'?'':'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.conf?' checked':'')+' onchange="setConf(\''+sid(x.id)+'\',this.checked)">Can see confidential pastoral items (appointments, private prayers)</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.book||x.conf?' checked':'')+(x.conf?' disabled':'')+' onchange="setBook(\''+sid(x.id)+'\',this.checked)">Members can book appointments with this person</label>')+(x.role==='bishop'||x.role==='senior'||x.role==='pastor'?'':'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.fin?' checked':'')+' onchange="setFin(\''+sid(x.id)+'\',this.checked)">Receives the final report (for example the secretary of the Representative Board)</label>')+'</div>'}).join('');
   h+=minfoCard(me())+backupCard();
   return h;
 };
@@ -1755,7 +1819,7 @@ function enableAlerts(){
   });
 }
 function registerPush(force){
-  if(!window.PUSH_KEY||!window.FBM||!S.me||!alertsSupported()||Notification.permission!=='granted')return;
+  if(!window.PUSH_KEY||!window.FBM||!S.me||!S.myDoc||isWaiting(S.myDoc)||!alertsSupported()||Notification.permission!=='granted')return;
   navigator.serviceWorker.ready.then(function(reg){return FBM.getToken(FBM.messaging,{vapidKey:window.PUSH_KEY,serviceWorkerRegistration:reg})}).then(function(tok){
     if(!tok)return;
     var mark=tok+'|'+S.me,old=lsGet('elim_push_tok')||'',at=+lsGet('elim_push_at')||0;
