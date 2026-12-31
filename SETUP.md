@@ -661,11 +661,61 @@ list beside the rules text. Pick the one before and publish it again.
 
 ---
 
+## 21. Payment receipts to Finance
+
+Do these in this order:
+
+1. Merge the pull request and wait about 5 minutes.
+2. Publish the new rules: copy everything in `firestore.rules`, then Firebase
+   console > **Firestore Database > Rules**, delete the old text, paste, and
+   press **Publish**. Until then the **Receipts** page only shows a short note.
+3. On the **People** page, make sure the person who checks receipts has the role
+   **Department Leader** and the department **Finance**.
+
+How it works:
+
+- A department leader opens **Receipts**, chooses **Pay me back** or **Church
+  money I used**, fills in the payment and adds a photo or PDF of the receipt.
+- Finance can ask a question, approve the receipt or return it with a reason.
+  After paying money back, Finance taps **Mark as paid back**.
+- Nobody can check their own receipt. Receipts from the Finance department are
+  checked by the Bishop or someone with Full access (or another Finance leader).
+- The amount and the receipt cannot be changed after sending. The sender can
+  take it back until it has been checked.
+- Only the sender, Finance, the Bishop and Full access can see a receipt.
+- The backup contains the details of the receipts, not the photos and PDFs.
+
+---
+
+## 22. French and Kinyarwanda
+
+The app speaks English, French and Kinyarwanda. There is nothing to set up, and
+the database rules do not change.
+
+- The app starts in the language of the phone when that is French or
+  Kinyarwanda, and otherwise in English.
+- Anyone can change it: the language buttons on the sign-in page, the 🌐 button
+  at the top of the app, or **Language** on the Ministry page. The phone
+  remembers the choice.
+- What people write themselves (announcements, messages, reports) is not
+  translated.
+- In French, the verses come from the Louis Segond 1910 Bible. Kinyarwanda
+  Bibles may not be copied into the app, so there is a button that opens the
+  chapter on Bible.com.
+
+To correct a translation, open `lang.js` (or `lang-legal.js` for the privacy,
+terms and delete-account pages), search for the wrong words and change them.
+After each English text comes the French and then the Kinyarwanda. Keep signs
+like `{}`: the app puts a name or a number there.
+
+---
+
 ## Files in this repository
 
 | File | What it is |
 | --- | --- |
 | `index.html` | The whole app |
+| `lang.js`, `lang-legal.js` | The French and Kinyarwanda words (see part 22) |
 | `privacy.html`, `terms.html`, `delete.html` | Public Privacy Policy, Terms of Use and delete-your-account pages (see part 11) |
 | `robots.txt`, `sitemap.xml` | Tell Google which public pages exist (see part 19) |
 | `firestore.rules` | Database security rules (see step 1) |

@@ -8,7 +8,8 @@ rules_version = '2';
 // Roles (set by the Bishop on the People page):
 //   member    - ordinary member
 //   leader    - department leader (action plans, reports, Sunday team;
-//               can view every approved Sunday team)
+//               can view every approved Sunday team, sends payment
+//               receipts; the Finance leader checks those receipts)
 //   pastor    - receives the final report (no first-step review)
 //   commenter - first-step reviewer: sees plans and reports (not Sunday
 //               teams), comments, approves or returns them, and may also
@@ -425,6 +426,71 @@ service cloud.firestore {
       allow read: if (signedIn() && userId == uid()) || isFinal();
       allow create, update: if signedIn() && userId == uid() && profileOk();
       allow delete: if (signedIn() && userId == uid()) || isBishop();
+    }
+
+    // ---------- payment receipts ----------
+    // A department leader sends the receipt of one payment to Finance:
+    // kind 'refund' (pay me back) or 'account' (church money that was used).
+    // Read by the sender, the leaders of the Finance department and
+    // Bishop / full access. Finance decides, but never on their own receipt;
+    // receipts from the Finance department may be decided by Bishop / full access.
+    // The amount, date and receipt can never be changed after sending.
+    function isFinance() { return isLeader() && me().dept in ['Finance', 'Finance & Welfare']; }
+    function receiptDecider() {
+      return oldData().by != uid() && (isFinance() || (isFinal() && oldData().dept == 'Finance'));
+    }
+    match /receipts/{id} {
+      allow read: if (signedIn() && isMine()) || isFinance() || isFinal();
+      // The receipt photo or PDF must be sent together with the details.
+      allow create: if isLeader() && createdByMe() && safeId(id) && deptOk()
+        && newData().keys().hasOnly(['by', 'dept', 'kind', 'amount', 'date', 'payee', 'what', 'fkind', 'status', 'comments', 'createdAt'])
+        && newData().dept.size() > 0 && shortText(newData().dept, 100)
+        && newData().kind in ['refund', 'account']
+        && newData().amount is number && newData().amount > 0 && newData().amount < 10000000
+        && newData().date is string && newData().date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && shortText(newData().payee, 150) && newData().payee.size() > 0
+        && shortText(newData().what, 1000) && newData().what.size() > 0
+        && newData().fkind in ['image', 'doc']
+        && newData().status == 'submitted'
+        && newData().comments is list && newData().comments.size() == 0
+        && newData().createdAt is number
+        && getAfter(/databases/$(database)/documents/receiptFiles/$(id)).data.by == uid();
+      allow update: if
+        // a question or an answer
+        (hasProfile() && (isMine() || receiptDecider()) && onlyChanges(['comments']) && commentAdded())
+        // approve or return
+        || (receiptDecider() && oldData().status == 'submitted'
+            && onlyChanges(['comments', 'status', 'decidedBy', 'decidedAt'])
+            && newData().status in ['approved', 'returned']
+            && newData().decidedBy == uid() && newData().decidedAt is number
+            && (commentsSame() || commentAdded()))
+        // money paid back
+        || (receiptDecider() && oldData().status == 'approved' && oldData().kind == 'refund'
+            && onlyChanges(['status', 'paidBy', 'paidAt'])
+            && newData().status == 'paid'
+            && newData().paidBy == uid() && newData().paidAt is number);
+      // The sender can take it back (with its file) until it has been checked.
+      allow delete: if isBishop()
+        || (signedIn() && isMine() && oldData().status == 'submitted'
+            && !existsAfter(/databases/$(database)/documents/receiptFiles/$(id)));
+    }
+    // The photo or PDF itself, saved under the same name as the receipt.
+    match /receiptFiles/{id} {
+      allow read: if (signedIn() && isMine()) || isFinance() || isFinal();
+      allow create: if isLeader() && createdByMe() && safeId(id)
+        && newData().keys().hasOnly(['by', 'name', 'type', 'data', 'createdAt'])
+        && shortText(newData().name, 200) && newData().name.size() > 0
+        && newData().type in ['image/jpeg', 'application/pdf']
+        && newData().data is string
+        && newData().data.size() <= 990000
+        && newData().data.matches('^data:' + newData().type + ';base64,[A-Za-z0-9+/=]+$')
+        && newData().createdAt is number
+        && !exists(/databases/$(database)/documents/receipts/$(id))
+        && getAfter(/databases/$(database)/documents/receipts/$(id)).data.by == uid();
+      allow delete: if isBishop()
+        || (signedIn() && isMine()
+            && get(/databases/$(database)/documents/receipts/$(id)).data.status == 'submitted'
+            && !existsAfter(/databases/$(database)/documents/receipts/$(id)));
     }
 
     // Anything not listed above is closed.
