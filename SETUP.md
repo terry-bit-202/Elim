@@ -661,6 +661,32 @@ list beside the rules text. Pick the one before and publish it again.
 
 ---
 
+## 21. Payment receipts to Finance
+
+Do these in this order:
+
+1. Merge the pull request and wait about 5 minutes.
+2. Publish the new rules: copy everything in `firestore.rules`, then Firebase
+   console > **Firestore Database > Rules**, delete the old text, paste, and
+   press **Publish**. Until then the **Receipts** page only shows a short note.
+3. On the **People** page, make sure the person who checks receipts has the role
+   **Department Leader** and the department **Finance**.
+
+How it works:
+
+- A department leader opens **Receipts**, chooses **Pay me back** or **Church
+  money I used**, fills in the payment and adds a photo or PDF of the receipt.
+- Finance can ask a question, approve the receipt or return it with a reason.
+  After paying money back, Finance taps **Mark as paid back**.
+- Nobody can check their own receipt. Receipts from the Finance department are
+  checked by the Bishop or someone with Full access (or another Finance leader).
+- The amount and the receipt cannot be changed after sending. The sender can
+  take it back until it has been checked.
+- Only the sender, Finance, the Bishop and Full access can see a receipt.
+- The backup contains the details of the receipts, not the photos and PDFs.
+
+---
+
 ## Files in this repository
 
 | File | What it is |

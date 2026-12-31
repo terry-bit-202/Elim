@@ -189,7 +189,7 @@ function deptName(d){return (d&&OLD_DEPTS[d])||d}
 var ROLES={member:'Member',leader:'Department Leader',pastor:'Pastor (receives the final report)',commenter:'Reviewer (approves plans and reports, sends the final report)',reviewer:'Approver (approves or returns)',head:'Head reviewer (approves, sends the final report)',senior:'Full access (like Bishop)',bishop:'Bishop'};
 var BOARDS={exec:'Executive Board',rep:'Representative Board'};
 function otherBoard(b){return b==='exec'?'rep':'exec'}
-var S={profs:[],myProf:undefined,flags:[],blocked:[],bmsgs:[],users:[],plans:[],reports:[],appts:[],prayers:[],rosters:[],news:[],joins:[],media:[],social:{},days:[],slots:[],compiled:[],roles:[],me:null,myDoc:null,view:'home'};
+var S={receipts:[],profs:[],myProf:undefined,flags:[],blocked:[],bmsgs:[],users:[],plans:[],reports:[],appts:[],prayers:[],rosters:[],news:[],joins:[],media:[],social:{},days:[],slots:[],compiled:[],roles:[],me:null,myDoc:null,view:'home'};
 function save(){}
 var $=function(s){return document.querySelector(s)};
 // Record names put inside buttons: keep only safe letters so a strange name cannot run code.
@@ -646,7 +646,7 @@ function doReset(){
 }
 function logout(){WELCOMED=false;PW_OPEN=false;TWO_OPEN=false;TWO={};MFA_RES=null;DEL_OPEN=false;INFO_OPEN=false;var w=document.getElementById('welc');if(w)w.remove();forgetPush().then(function(){FB.signOut(FB.auth)})}
 function unsubAll(){UNSUBS.forEach(function(f){try{f()}catch(e){}});UNSUBS=[];SRC={}}
-function resetData(){['users','plans','reports','rosters','appts','prayers','news','joins','media','days','slots','compiled','bmsgs','flags','blocked','profs'].forEach(function(k){S[k]=[]})}
+function resetData(){['users','plans','reports','rosters','appts','prayers','news','joins','media','days','slots','compiled','bmsgs','flags','blocked','profs','receipts'].forEach(function(k){S[k]=[]});REC_OFF=false}
 function sortC(a){return a.sort(function(x,y){return (x.createdAt||0)-(y.createdAt||0)})}
 var DEPT_FIXED={};
 function watch(q,key,src,onErr){UNSUBS.push(FB.onSnapshot(q,function(snap){
@@ -682,6 +682,11 @@ function subscribeAll(u){
   watch(Q(C(db,'prayers'),W('by','==',S.me)),'prayers','mine');
   if(can(u,'conf'))watch(C(db,'prayers'),'prayers','all');
   else if(can(u,'viewall'))watch(Q(C(db,'prayers'),W('priv','==',false)),'prayers','pub');
+  // Payment receipts: Finance and Bishop / full access see all, other leaders their own.
+  if(can(u,'receipts')){
+    var recErr=function(e){console.warn(e);if(e&&e.code==='permission-denied'){REC_OFF=true;refresh()}};
+    if(isFinance(u)||can(u,'final'))watch(C(db,'receipts'),'receipts','all',recErr);else watch(Q(C(db,'receipts'),W('by','==',S.me)),'receipts','mine',recErr);
+  }
   // Board messages: only what was sent by or to this person's board.
   if(BOARDS[u.board]){watch(Q(C(db,'boardMsgs'),W('from','==',u.board)),'bmsgs','from');watch(Q(C(db,'boardMsgs'),W('to','==',u.board)),'bmsgs','to')}
   // Reported messages (the Bishop sees all) and the people this person has blocked.
@@ -729,7 +734,7 @@ function openData(d){
 function stopSession(){CODE_OK=null;MADE='';if(SELF){try{SELF()}catch(e){}SELF=null}if(PROF_UNSUB){try{PROF_UNSUB()}catch(e){}PROF_UNSUB=null}S.myProf=undefined;INFO_OPEN=false;unsubAll();resetData();S.me=null;S.myDoc=null;S.view='home'}
 // New information redraws the page. Remember what the person typed or chose but
 // has not sent yet, and put it back, so a half-written form is never lost.
-function draftKey(){return [S.me,S.view,boardTab,roTab].join()}
+function draftKey(){return [S.me,S.view,boardTab,roTab,recTab].join()}
 function keepDrafts(){
   var d={key:draftKey(),v:[]};
   document.querySelectorAll('#main input[id],#main textarea[id],#main select[id]').forEach(function(e){
@@ -760,9 +765,10 @@ window.boot=function(){
 function navFor(r){
   var u=me();
   var base=[['home','⌂','Home',S.view==='home'?0:newNews()],['media','🎧',tabName(),newMedia()],['bible','📖','Bible'],['info','ℹ','Ministry'],['appt','📅','Appointments'],['prayer','🙏','Prayer']];
-  if(r==='leader')base.push(['plan','📝','Action plan'],['report','📊','Reports'],['roster','👥','Sunday team'],['members','🤝','New members',newJoins(u)]);
+  if(r==='leader')base.push(['plan','📝','Action plan'],['report','📊','Reports'],['roster','👥','Sunday team'],['receipts','🧾','Receipts',recWaiting(u).length],['members','🤝','New members',newJoins(u)]);
   if(BOARDS[u.board])base.splice(1,0,['boards','🏛','Boards',S.view==='boards'?0:newBoardMsgs(u)]);
   if(can(u,'work')||can(u,'finrep')||can(u,'conf')||can(u,'appt'))base.push(['review','✔','Review']);
+  if(can(u,'final'))base.push(['receipts','🧾','Receipts',recWaiting(u).length]);
   if(can(u,'admin'))base.push(['members','🤝','Members',newJoins(u)],['news','📢','Announce'],['people','👥','People',waitingList().length]);
   return base;
 }
@@ -784,7 +790,7 @@ function render(){
   var nav=navFor(u.role);
   if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];if(WANT_VIEW.split('-')[1])boardTab=WANT_VIEW.split('-')[1];WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   if(!nav.some(function(n){return n[0]===S.view})&&!(S.view==='minfo'&&can(u,'final')))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v20</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v21</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
   var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
   if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}
@@ -823,6 +829,7 @@ VIEWS.home=function(u){
   if(u.role==='bishop'&&waitingList().length)h+='<div class="card" style="border-left:4px solid var(--gold)"><b>👋 '+waitingList().length+(waitingList().length===1?' new person is':' new people are')+' waiting for your approval</b><br><button class="btn sm gold" onclick="go(\'people\')">Check now</button></div>';
   if(u.role==='bishop'&&newFlags()>0)h+='<div class="card" style="border-left:4px solid var(--bad)"><b>⚠️ '+newFlags()+(newFlags()===1?' message was':' messages were')+' reported</b><br><button class="btn sm gold" onclick="go(\'people\')">Check now</button></div>';
   if(BOARDS[u.board]&&newBoardMsgs(u)>0)h+='<div class="card" style="border-left:4px solid var(--gold)"><b>🏛 '+newBoardMsgs(u)+(newBoardMsgs(u)===1?' new board message':' new board messages')+'</b><br><button class="btn sm gold" onclick="go(\'boards\')">Open Boards</button></div>';
+  if(recWaiting(u).length)h+='<div class="card" style="border-left:4px solid var(--gold)"><b>🧾 '+recWaiting(u).length+(recWaiting(u).length===1?' payment receipt is':' payment receipts are')+' waiting for your check</b><br><button class="btn sm gold" onclick="recTab=\'in\';recShow=\'wait\';go(\'receipts\')">Check now</button></div>';
   if(u.role==='leader'&&newJoins(u)>0)h+='<div class="card" style="border-left:4px solid var(--gold)"><b>🔔 '+newJoins(u)+(newJoins(u)===1?' new member wants':' new members want')+' to join '+esc(u.dept)+'</b><br><button class="btn sm gold" onclick="go(\'members\')">View and welcome</button></div>';
   if(tiles.length)h+='<div class="grid">'+tiles.map(function(t){return '<div class="stat"><b>'+t[0]+'</b><span>'+t[1]+'</span></div>'}).join('')+'</div>';
   if(u.role==='leader'){
@@ -1214,6 +1221,7 @@ function can(u,a){var r=u.role;
   if(a==='send')return r==='head'||r==='commenter';
   if(a==='finrep')return r==='bishop'||r==='senior'||r==='reviewer'||r==='commenter'||r==='head'||r==='pastor'||!!u.fin;
   if(a==='viewall')return r==='bishop'||r==='senior'||r==='reviewer'||r==='commenter';
+  if(a==='receipts')return r==='leader'||r==='bishop'||r==='senior';
   if(a==='conf')return r==='bishop'||r==='senior'||!!u.conf;
   if(a==='read')return r==='bishop'||r==='senior'||r==='reviewer'||r==='commenter'||r==='pastor'||r==='head';
   if(a==='appt')return r==='bishop'||r==='senior'||!!u.conf||!!u.book;
@@ -1606,7 +1614,7 @@ VIEWS.bible=function(u){
 };
 VIEWS.people=function(){
   var h=waitingCard()+flagsCard()+'<h2>People &amp; roles</h2><p class="meta">Assign roles so each person sees the right tools.</p>'+
-  '<div class="note" style="margin:0 0 12px"><b>How plans, reports and Sunday teams are reviewed</b><br>1. Department leaders send them.<br>2. The <b>Head reviewer</b>, the <b>Approver</b> and the <b>Reviewer</b> see them first. All three can approve or return plans and reports.<br>3. Sunday teams stay with the Head reviewer and the Approver.<br>4. The Head reviewer and the Reviewer send the final report (all approved reports and action plans) to the Bishop, the Pastors who receive the final report, and anyone ticked "Receives the final report".</div>';
+  '<div class="note" style="margin:0 0 12px"><b>How plans, reports and Sunday teams are reviewed</b><br>1. Department leaders send them.<br>2. The <b>Head reviewer</b>, the <b>Approver</b> and the <b>Reviewer</b> see them first. All three can approve or return plans and reports.<br>3. Sunday teams stay with the Head reviewer and the Approver.<br>4. Payment receipts go to the <b>Department Leader</b> of <b>Finance</b>.<br>5. The Head reviewer and the Reviewer send the final report (all approved reports and action plans) to the Bishop, the Pastors who receive the final report, and anyone ticked "Receives the final report".</div>';
   h+=S.users.filter(function(x){return !isWaiting(x)}).map(function(x){var own=x.id===S.me;return '<div class="card"><b>'+esc(x.name)+'</b>'+(own?'<p class="meta">This is you. Only another Bishop can change your role, so the church is never left without a Bishop.</p>':'')+'<div class="row"><div><label>Role</label><select'+(own?' disabled':'')+' onchange="setRole(\''+sid(x.id)+'\',this.value)">'+Object.keys(ROLES).map(function(r){return '<option value="'+r+'"'+(x.role===r?' selected':'')+'>'+ROLES[r]+'</option>'}).join('')+'</select></div><div><label>Department</label><select onchange="setDept(\''+sid(x.id)+'\',this.value)"><option value="">-</option>'+DEPTS.map(function(d){return '<option'+(x.dept===d?' selected':'')+'>'+esc(d)+'</option>'}).join('')+'</select></div></div>'+boardSelect(x)+(x.role==='bishop'||x.role==='senior'?'':'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.conf?' checked':'')+' onchange="setConf(\''+sid(x.id)+'\',this.checked)">Can see confidential pastoral items (appointments, private prayers)</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.book||x.conf?' checked':'')+(x.conf?' disabled':'')+' onchange="setBook(\''+sid(x.id)+'\',this.checked)">Members can book appointments with this person</label>')+(x.role==='bishop'||x.role==='senior'||x.role==='pastor'?'':'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto"'+(x.fin?' checked':'')+' onchange="setFin(\''+sid(x.id)+'\',this.checked)">Receives the final report (for example the secretary of the Representative Board)</label>')+'</div>'}).join('');
   h+=minfoCard(me())+backupCard();
   return h;
@@ -1659,23 +1667,28 @@ function boardFileNote(){
   return (BFILE.kind==='image'?'📷 ':'📎 ')+'Attached: <b>'+esc(BFILE.name)+'</b> ('+kb(BFILE.size)+') <button class="link" onclick="BFILE=null;$(\'#bm_f\').innerHTML=boardFileNote()">Remove</button>'+(BFILE.thumb?'<div class="att"><img src="'+esc(BFILE.thumb)+'" alt="Photo preview"></div>':'');
 }
 function shrinkImg(img,maxSide,q){var s=Math.min(1,maxSide/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*s));c.height=Math.max(1,Math.round(img.height*s));var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
-function pickBoardFile(inp,kind){
-  var f=inp.files&&inp.files[0],box=$('#bm_f');inp.value='';if(!f)return;
-  var say=function(t){BFILE=null;box.innerHTML='<span style="color:var(--bad)">'+esc(t)+'</span>'};
+function pickBoardFile(inp,kind){readPicked(inp,kind,'#bm_f',boardFileNote,function(f){BFILE=f})}
+// Prepares a chosen photo or document. box = where to show the note, set = keeps the file.
+function readPicked(inp,kind,box,note,set,only){
+  var f=inp.files&&inp.files[0];inp.value='';if(!f)return;
+  // The page can be redrawn while the file is being prepared, so find the box again each time.
+  var show=function(h){var e=$(box);if(e)e.innerHTML=h};
+  var say=function(t){set(null);show('<span style="color:var(--bad)">'+esc(t)+'</span>')};
   if(kind==='image'){
     if(!/^image\//.test(f.type)){say('That file is not a photo.');return}
     if(f.size>25e6){say('That photo is too large.');return}
-    var img=new Image(),url=URL.createObjectURL(f);box.textContent='Preparing photo...';
+    var img=new Image(),url=URL.createObjectURL(f);show('Preparing photo...');
     img.onload=function(){URL.revokeObjectURL(url);
       var d=shrinkImg(img,1600,0.8);if(d.length>BIMG_MAX)d=shrinkImg(img,1200,0.65);if(d.length>BIMG_MAX)d=shrinkImg(img,900,0.55);
       if(d.length>BIMG_MAX){say('That photo is too large. Try a smaller one.');return}
-      BFILE={kind:'image',name:(f.name||'photo').replace(/\.[^.]*$/,'')+'.jpg',type:'image/jpeg',data:d,size:Math.round((d.length-23)*3/4),thumb:shrinkImg(img,360,0.6)};box.innerHTML=boardFileNote()};
+      set({kind:'image',name:(f.name||'photo').replace(/\.[^.]*$/,'')+'.jpg',type:'image/jpeg',data:d,size:Math.round((d.length-23)*3/4),thumb:shrinkImg(img,360,0.6)});show(note())};
     img.onerror=function(){URL.revokeObjectURL(url);say('Could not read that photo. Try a JPG or PNG photo.')};img.src=url;return}
   var ext=String(f.name||'').split('.').pop().toLowerCase(),type=BDOC_TYPES[ext];
+  if(only&&ext!==only){say('Please choose a photo or a '+only.toUpperCase()+' file.');return}
   if(!type){say('This kind of file cannot be sent. Use PDF, Word, Excel, PowerPoint or a text file.');return}
   if(f.size>BDOC_MAX){say('"'+f.name+'" is '+kb(f.size)+'. The limit is '+kb(BDOC_MAX)+'. Try saving a smaller copy (for example as PDF).');return}
-  var r=new FileReader();box.textContent='Preparing document...';
-  r.onload=function(){var b64=String(r.result).split(',')[1]||'';BFILE={kind:'doc',name:String(f.name).slice(0,150),type:type,data:'data:'+type+';base64,'+b64,size:f.size};box.innerHTML=boardFileNote()};
+  var r=new FileReader();show('Preparing document...');
+  r.onload=function(){var b64=String(r.result).split(',')[1]||'';set({kind:'doc',name:String(f.name).slice(0,150),type:type,data:'data:'+type+';base64,'+b64,size:f.size});show(note())};
   r.onerror=function(){say('Could not read that file.')};r.readAsDataURL(f);
 }
 function okThumb(t){return typeof t==='string'&&t.length<150000&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(t)}
@@ -1687,9 +1700,10 @@ function boardAttHtml(m){
 }
 function dataToBlob(d,type){var b=atob(String(d).split(',')[1]||''),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new Blob([a],{type:type})}
 function saveBlob(blob,name){var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name||'file';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},60000)}
-function openBoardFile(id){
+function openBoardFile(id){openFile('boardFiles',id)}
+function openFile(col,id){
   ok2('Opening...');
-  FB.getDoc(FB.doc(FB.db,'boardFiles',id)).then(function(s){
+  FB.getDoc(FB.doc(FB.db,col,id)).then(function(s){
     if(!s.exists()){alert2('This file is no longer available.');return}
     var f=s.data(),name=String(f.name||'file').replace(/[\\/:*?"<>|]/g,'_');
     if(!/^data:[-a-z0-9.+\/]+;base64,/i.test(f.data||'')){alert2('This file could not be opened.');return}
@@ -1724,6 +1738,111 @@ function delBoardMsg(id){
   b.delete(FB.doc(FB.db,'boardMsgs',id));
   if(m&&m.file&&m.file.id)b.delete(FB.doc(FB.db,'boardFiles',sid(m.file.id)));
   put(b.commit());
+}
+// ---------- payment receipts ----------
+// A department leader sends the receipt of one payment to Finance, either to get
+// the money back (refund) or to show how church money was used (account).
+// Finance = the leaders of the Finance department. Nobody checks their own
+// receipt: what Finance itself spends is checked by the Bishop / full access.
+// The photo or PDF is kept apart (receiptFiles, same record name) so the list stays quick.
+var REC_KIND={refund:'Pay me back',account:'Church money I used'};
+var REC_STATUS={submitted:'waiting',approved:'approved',returned:'returned',paid:'paid back'};
+var recTab='in',recShow='wait',RFILE=null,RSENDING=false,REC_OFF=false;
+function isFinance(u){return !!u&&u.role==='leader'&&deptName(u.dept)==='Finance'}
+function recMayDecide(u,r){return r.by!==u.id&&(isFinance(u)||(can(u,'final')&&r.dept==='Finance'))}
+function recWaiting(u){return S.receipts.filter(function(r){return r.status==='submitted'&&recMayDecide(u,r)})}
+function recToPay(r){return r.kind==='refund'&&r.status==='approved'}
+function recSum(l){return l.reduce(function(a,r){return a+(+r.amount||0)},0)}
+// Amounts like 12, 12.50 or 12,50. Anything unclear (1.200) is refused, not guessed.
+function recAmount(v){v=String(v||'').replace(/[\s€]/g,'');return /^\d{1,7}([.,]\d{1,2})?$/.test(v)?parseFloat(v.replace(',','.')):NaN}
+function recFileNote(){
+  if(!RFILE)return 'A clear photo of the whole receipt, or a PDF up to '+kb(BDOC_MAX)+'.';
+  return (RFILE.kind==='image'?'📷 ':'📎 ')+'Attached: <b>'+esc(RFILE.name)+'</b> ('+kb(RFILE.size)+') <button class="link" onclick="RFILE=null;$(\'#rc_fn\').innerHTML=recFileNote()">Remove</button>'+(RFILE.thumb?'<div class="att"><img src="'+esc(RFILE.thumb)+'" alt="Receipt preview"></div>':'');
+}
+function pickReceipt(inp){var f=inp.files&&inp.files[0];readPicked(inp,f&&/^image\//.test(f.type)?'image':'doc','#rc_fn',recFileNote,function(x){RFILE=x},'pdf')}
+function recForm(u){
+  var fin=S.users.filter(isFinance),names=fin.map(function(x){return x.name}).join(', ');
+  return (!isFinance(u)&&!fin.length?'<div class="note" style="margin:0 0 12px">Nobody is leader of the Finance department yet. You can send receipts now. They wait until the Bishop chooses someone on the People page.</div>':'')+
+  '<div class="sheet">'+formHead('Payment Receipt',isFinance(u)?'Finance receipts are checked by the Bishop':'Send one receipt to Finance'+(names?' ('+esc(names)+')':''))+'<div class="fbody">'+
+  sec('1. Why are you sending it?')+
+  '<label class="ck"><input type="radio" name="rc_k" id="rc_k1" value="refund"> <span><b>Pay me back:</b> I paid with my own money</span></label>'+
+  '<label class="ck"><input type="radio" name="rc_k" id="rc_k2" value="account"> <span><b>Church money I used:</b> show how it was spent</span></label>'+
+  sec('2. The payment')+
+  '<label>Department</label>'+deptSelect('rc_d',u.dept)+
+  '<div class="row"><div><label>Amount (€)</label><input id="rc_a" inputmode="decimal" placeholder="0.00"></div><div><label>Date on the receipt</label><input id="rc_dt" type="date" max="'+todayISO()+'"></div></div>'+
+  '<label>Shop or person paid</label><input id="rc_p" maxlength="150">'+
+  '<label>What was it for?</label><textarea id="rc_w" maxlength="1000" placeholder="For example: drinks for the youth evening on 12 January"></textarea>'+
+  sec('3. The receipt')+
+  '<input id="rc_f" type="file" accept="image/*,.pdf" onchange="pickReceipt(this)" aria-label="Photo or PDF of the receipt"><div id="rc_fn" class="meta">'+recFileNote()+'</div>'+
+  '<button class="btn gold" id="rc_send" style="width:100%;margin-top:18px" onclick="addReceipt()"'+(RSENDING?' disabled>Sending...':'>'+(isFinance(u)?'Send to the Bishop':'Send to Finance'))+'</button></div></div>';
+}
+function recCard(r,u){
+  var id=sid(r.id),mine=r.by===u.id,dec=recMayDecide(u,r);
+  var h='<div class="card"><span class="tag '+(r.status==='paid'?'approved':esc(r.status))+'">'+esc(REC_STATUS[r.status]||r.status)+'</span> <b>'+esc(r.dept||'Department')+'</b> · <b>'+esc(eur(r.amount))+'</b>'+
+    '<div class="meta">'+(r.kind==='refund'?(mine?'Pay me back':'Pay back to '+esc(nameOf(r.by))):'Church money used')+' · Sent by '+esc(nameOf(r.by))+' on '+esc(ymd(r.createdAt))+'</div>'+
+    line('Date on the receipt',r.date)+line('Paid to',r.payee)+line('For',r.what)+
+    '<div class="att"><button class="btn sm ghost" onclick="openFile(\'receiptFiles\',\''+id+'\')">'+(r.fkind==='image'?'📷 View receipt':'📎 Download receipt (PDF)')+'</button></div>';
+  (r.comments||[]).forEach(function(c){h+='<div class="fb"><b>'+esc(nameOf(c.by))+'</b> <span class="meta">'+esc(c.date)+'</span><br>'+esc(c.text)+'</div>'});
+  if(r.decidedBy)h+='<div class="meta" style="margin-top:8px">'+(r.status==='returned'?'Returned':'Approved')+' by <b>'+esc(nameOf(r.decidedBy))+'</b> on '+esc(ymd(r.decidedAt))+'</div>';
+  if(r.paidBy)h+='<div class="meta">Paid back by <b>'+esc(nameOf(r.paidBy))+'</b> on '+esc(ymd(r.paidAt))+'</div>';
+  if(mine&&r.status==='returned')h+='<div class="meta">Please correct it and send a new receipt.</div>';
+  if(mine||dec)h+='<textarea id="rcf_'+id+'" maxlength="2000" placeholder="'+(dec?'Write a question or a reason...':'Write an answer or a note...')+'" style="margin-top:10px;min-height:56px"></textarea><button class="btn sm ghost" onclick="recDo(\''+id+'\',\'comment\')">Add comment</button>';
+  if(dec&&r.status==='submitted')h+='<button class="btn sm ok" onclick="recDo(\''+id+'\',\'approved\')">Approve</button><button class="btn sm bad" onclick="recDo(\''+id+'\',\'returned\')">Return</button>';
+  if(dec&&recToPay(r))h+='<button class="btn sm gold" onclick="recDo(\''+id+'\',\'paid\')">Mark as paid back</button>';
+  if(mine&&r.status==='submitted')h+='<button class="btn sm ghost" onclick="recWithdraw(\''+id+'\')">Take back</button>';
+  return h+'</div>';
+}
+VIEWS.receipts=function(u){
+  var all=S.receipts.slice().reverse(),fin=isFinance(u),boss=can(u,'final'),h='<h2>Payment receipts</h2>';
+  if(REC_OFF)return h+'<div class="note">This page will work as soon as the Bishop has published the new database rules.</div>';
+  if(fin)h+='<div class="tabs"><button class="'+(recTab==='in'?'on':'')+'" onclick="recTab=\'in\';render()">Received</button><button class="'+(recTab==='send'?'on':'')+'" onclick="recTab=\'send\';render()">Send a receipt</button></div>';
+  if(!boss&&(!fin||recTab==='send')){
+    var mine=all.filter(function(r){return r.by===u.id});
+    return h+recForm(u)+'<h3>My receipts</h3>'+(mine.length?mine.map(function(r){return recCard(r,u)}).join(''):empty('No receipts sent yet.'));
+  }
+  // Finance receipts are checked by the Bishop, so Finance finds them under "Send a receipt".
+  if(boss)h+='<p class="meta">Finance checks the receipts of all departments. You check the ones Finance sends.</p>';
+  var wait=all.filter(function(r){return r.status==='submitted'}),pay=all.filter(recToPay);
+  h+='<div class="grid"><div class="stat"><b>'+esc(eur(recSum(wait)))+'</b><span>Waiting for a check ('+wait.length+')</span></div><div class="stat"><b>'+esc(eur(recSum(pay)))+'</b><span>Still to pay back ('+pay.length+')</span></div></div>';
+  h+='<div class="tabs" style="margin-bottom:10px">'+[['wait','Waiting'],['pay','To pay back'],['done','Finished'],['all','All']].map(function(t){return '<button class="'+(recShow===t[0]?'on':'')+'" onclick="recShow=\''+t[0]+'\';render()">'+t[1]+'</button>'}).join('')+'</div>';
+  var l=recShow==='wait'?wait:recShow==='pay'?pay:recShow==='done'?all.filter(function(r){return r.status!=='submitted'&&!recToPay(r)}):all;
+  return h+(l.length?l.map(function(r){return recCard(r,u)}).join(''):empty('No receipts here.'));
+};
+function addReceipt(){
+  if(RSENDING)return;
+  var u=me(),kind=radioVal('rc_k'),a=recAmount($('#rc_a').value),dt=$('#rc_dt').value;
+  if(!REC_KIND[kind]){alert2('Choose why you are sending the receipt.');return}
+  if(!chk('rc_d','Please ask the Bishop to set your department.'))return;
+  if(!(a>0)){$('#rc_a').focus();alert2('Write the amount like 12.50 (without a point for thousands).');return}
+  if(!chk('rc_dt','Choose the date on the receipt.'))return;
+  if(dt>todayISO()){alert2('The date on the receipt cannot be in the future.');return}
+  if(!chk('rc_p','Write the shop or person you paid.')||!chk('rc_w','Write what the payment was for.'))return;
+  if(!RFILE){alert2('Add a photo or PDF of the receipt.');return}
+  var f=RFILE,id=newId('receipts'),now=Date.now(),b=FB.writeBatch(FB.db),btn=$('#rc_send');
+  b.set(FB.doc(FB.db,'receipts',id),{by:S.me,dept:$('#rc_d').value,kind:kind,amount:a,date:dt,payee:$('#rc_p').value.trim(),what:$('#rc_w').value.trim(),fkind:f.kind,status:'submitted',comments:[],createdAt:now});
+  b.set(FB.doc(FB.db,'receiptFiles',id),{by:S.me,name:f.name,type:f.type,data:f.data,createdAt:now});
+  RSENDING=true;btn.disabled=true;btn.textContent='Sending...';
+  b.commit().then(function(){RFILE=null;RSENDING=false;flash('Receipt sent to '+(isFinance(u)?'the Bishop.':'Finance.'));render()})
+  .catch(function(e){RSENDING=false;var d=keepDrafts();render();putDrafts(d);showErr(e)});
+}
+function recDo(id,action){
+  var u=me(),r=S.receipts.find(function(x){return x.id===id}),t=$('#rcf_'+id).value.trim(),upd={};if(!r)return;
+  if(action==='comment'&&!t){alert2('Write a comment first.');return}
+  if(action==='returned'&&!t){alert2('Write why you return it, so the department knows what to correct.');return}
+  if(action==='paid'){
+    if(t){alert2('Tap "Add comment" first to save your comment.');return}
+    if(!confirm('Has '+eur(r.amount)+' been paid back to '+nameOf(r.by)+'?'))return;
+    upd={status:'paid',paidBy:u.id,paidAt:Date.now()};
+  }else{
+    if(t)upd.comments=FB.arrayUnion({by:u.id,text:t,date:todayISO()});
+    if(action!=='comment'){upd.status=action;upd.decidedBy=u.id;upd.decidedAt=Date.now()}
+  }
+  put(FB.updateDoc(FB.doc(FB.db,'receipts',id),upd),{comment:'Comment added.',approved:'Approved.',returned:'Returned to the department.',paid:'Marked as paid back.'}[action]);
+}
+function recWithdraw(id){
+  if(!confirm('Take back this receipt? It will be deleted.'))return;
+  var b=FB.writeBatch(FB.db);b.delete(FB.doc(FB.db,'receipts',id));b.delete(FB.doc(FB.db,'receiptFiles',id));
+  put(b.commit(),'Receipt taken back.');
 }
 // ---------- report and block (required by Google Play and the App Store) ----------
 // Anyone can report a board message; the Bishop sees reports on Home and the People page
@@ -1839,7 +1958,7 @@ function forgetPush(){
 // Downloads every record the Bishop can see as one file. Keep the files somewhere
 // safe (for example a USB stick or a private cloud folder). They contain private
 // prayer requests and appointments, so do not share them.
-var BACKUP_COLS=['users','profiles','news','media','plans','reports','rosters','compiled','days','slots','appts','prayers','joins'];
+var BACKUP_COLS=['users','profiles','news','media','plans','reports','rosters','compiled','days','slots','appts','prayers','joins','receipts'];
 var BACKUP_DAYS=14;
 function lastBackup(){return +lsGet('elim_backup_at')||0}
 function backupReminder(u){
@@ -1849,14 +1968,14 @@ function backupReminder(u){
 }
 function backupCard(){
   var l=lastBackup();
-  return '<h2>Backup</h2><div class="card"><p>Download a copy of all church records (people, plans, reports, Sunday teams, announcements, prayers, appointments). Save the file somewhere safe and private.</p><p class="meta">Last backup on this device: <b>'+(l?new Date(l).toLocaleDateString():'never')+'</b>. The app reminds you every '+BACKUP_DAYS+' days.</p><button class="btn gold" id="bk_btn" onclick="downloadBackup()">Download backup</button></div>';
+  return '<h2>Backup</h2><div class="card"><p>Download a copy of all church records (people, plans, reports, Sunday teams, announcements, prayers, appointments, receipt details). Photos and files of receipts are not in the copy. Save the file somewhere safe and private.</p><p class="meta">Last backup on this device: <b>'+(l?new Date(l).toLocaleDateString():'never')+'</b>. The app reminds you every '+BACKUP_DAYS+' days.</p><button class="btn gold" id="bk_btn" onclick="downloadBackup()">Download backup</button></div>';
 }
 function downloadBackup(){
   var u=me();if(!u||!can(u,'admin'))return;
   var b=$('#bk_btn');if(b){b.disabled=true;b.textContent='Preparing...'}
   var out={app:'Elim International Ministries',madeAt:new Date().toISOString(),madeBy:u.name,data:{}};
   Promise.all(BACKUP_COLS.map(function(c){return FB.getDocs(FB.collection(FB.db,c)).then(function(snap){
-    out.data[c]={};snap.docs.forEach(function(d){out.data[c][d.id]=d.data()})}).catch(function(e){if(c!=='profiles')throw e})}).concat(
+    out.data[c]={};snap.docs.forEach(function(d){out.data[c][d.id]=d.data()})}).catch(function(e){if(c!=='profiles'&&c!=='receipts')throw e})}).concat(
     ['social','roles'].map(function(k){return FB.getDoc(FB.doc(FB.db,'meta',k)).then(function(d){out.data.meta=out.data.meta||{};if(d.exists())out.data.meta[k]=d.data()})})))
   .then(function(){
     var blob=new Blob([JSON.stringify(out,null,1)],{type:'application/json'}),a=document.createElement('a');
