@@ -675,7 +675,8 @@ Do these in this order:
 How it works:
 
 - A department leader opens **Receipts**, chooses **Pay me back** or **Church
-  money I used**, fills in the payment and adds a photo or PDF of the receipt.
+  money I used**, fills in the payment and adds the receipt with one of three
+  buttons: **Take a photo**, **Upload a photo** (from the phone) or **Add a PDF**.
 - Finance can ask a question, approve the receipt or return it with a reason.
   After paying money back, Finance taps **Mark as paid back**.
 - Nobody can check their own receipt. Receipts from the Finance department are
