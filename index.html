@@ -136,7 +136,7 @@ a.btn{display:inline-block;text-decoration:none}
 #bibbar{position:fixed;left:8px;right:8px;bottom:72px;z-index:20;background:var(--navy);color:#fff;border-radius:14px;padding:10px 12px;display:flex;gap:6px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.3)}#bibbar span{flex:1;font-weight:600;font-size:13px}#bibbar button{background:#fff1;border:1px solid #fff4;color:#fff;border-radius:9px;padding:8px 10px;font-size:13px}
 .vcard{background:linear-gradient(135deg,#fffaf0,#f6ecd5);border:1px solid #ead9ae;border-left:5px solid var(--gold);border-radius:14px;padding:16px;margin:12px 0}.vlab{letter-spacing:.2em;font-size:11px;color:var(--gold);font-weight:700}.vtxt{font-family:Georgia,serif;font-size:18px;line-height:1.55;color:var(--navy);margin:8px 0}.vref{font-weight:700;color:var(--navy);margin-bottom:10px;font-size:14px}
 #welc{position:fixed;inset:0;z-index:99;background:radial-gradient(circle at 50% 0%,#2b4a8a,var(--navy) 60%);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto;animation:wf .6s ease}#welc.out{opacity:0;transition:opacity .3s}@keyframes wf{from{opacity:0}to{opacity:1}}
-.wbox{max-width:440px;text-align:center}.wlogo{width:84px;height:88px;border-radius:16px;object-fit:cover;box-shadow:0 6px 24px rgba(0,0,0,.4)}.wsmall{letter-spacing:.3em;font-size:11px;color:var(--gold);margin:14px 0 6px;font-weight:700}.wbox h2{font-family:Georgia,serif;font-size:34px;margin:0;color:#fff}.wline{width:60px;height:3px;background:var(--gold);margin:16px auto;border-radius:2px}.wverse{font-family:Georgia,serif;font-style:italic;font-size:21px;line-height:1.6;margin:0 0 12px;color:#f4f1e8}.wref{color:var(--gold);font-weight:700;letter-spacing:.08em;margin-bottom:26px}.wbtn{width:100%;padding:14px;font-size:16px}.wlink{background:none;border:0;color:#cfd6ea;margin-top:14px;text-decoration:underline;font-size:14px}
+.wbox{max-width:440px;margin:auto;text-align:center}.wlogo{width:84px;height:88px;border-radius:16px;object-fit:cover;box-shadow:0 6px 24px rgba(0,0,0,.4)}.wsmall{letter-spacing:.3em;font-size:11px;color:var(--gold);margin:14px 0 6px;font-weight:700}.wbox h2{font-family:Georgia,serif;font-size:34px;margin:0;color:#fff}.wline{width:60px;height:3px;background:var(--gold);margin:16px auto;border-radius:2px}.wverse{font-family:Georgia,serif;font-style:italic;font-size:21px;line-height:1.6;margin:0 0 12px;color:#f4f1e8}.wref{color:var(--gold);font-weight:700;letter-spacing:.08em;margin-bottom:26px}.wbtn{width:100%;padding:14px;font-size:16px}.wlink{background:none;border:0;color:#cfd6ea;margin-top:14px;text-decoration:underline;font-size:14px}
 .ptab{width:100%;border-collapse:collapse;margin:8px 0;font-family:system-ui;font-size:14px}
 .ptab td{padding:6px 8px;border-bottom:1px solid var(--line)}.ptab td:last-child{color:var(--mut);text-align:right}
 @media print{body.pr1 #main>*:not(.pr-on){display:none!important}.pr-on{border:0!important}header,nav,.tabs,.btn,textarea,.note{display:none!important}body{background:#fff}.card{break-inside:avoid}}
@@ -147,7 +147,7 @@ nav button{position:relative}.badge{position:absolute;top:3px;left:calc(50% + 6p
 #snow{position:fixed;inset:0;pointer-events:none;z-index:120;overflow:hidden}.sf{position:absolute;top:-30px;color:#e8f2ff;text-shadow:0 0 3px #1b3a7a,0 0 6px #1b3a7a;animation:sfall linear infinite;opacity:.75}@keyframes sfall{to{transform:translate3d(var(--dx),108vh,0) rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#snow{display:none}}
 .xm{background:linear-gradient(135deg,#8a1224,#14532d);color:#fff;border-radius:16px;padding:18px 16px;margin:12px 0;text-align:center;border:2px solid var(--gold);box-shadow:0 6px 20px rgba(138,18,36,.25)}.xm .xe{font-size:34px;letter-spacing:6px}.xm h3{font-family:Georgia,serif;font-size:24px;margin:6px 0 2px;color:#fff}.xm p{margin:4px 0;color:#ffe9b0}.xm .xv{font-family:Georgia,serif;font-style:italic;line-height:1.5;margin:12px 0 4px}.xm .xr{color:var(--gold);font-weight:700;font-size:13px;margin-bottom:12px}.xm .btn{margin:3px}.xm .xg{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.6)}
-.wxm{font-size:42px;letter-spacing:8px;margin-bottom:4px}
+.nypic{display:block;width:100%;height:auto;margin:12px 0;border-radius:12px}.wxm{font-size:42px;letter-spacing:8px;margin-bottom:4px}
 /* board messages */
 .chat{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}.msg{background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 12px;max-width:88%;align-self:flex-start}.msg.own{background:#eef2fa;border-color:#cdd7ec;align-self:flex-end}.msg .mh{font-size:12px;color:var(--mut);font-family:system-ui}.msg .mt{white-space:pre-line;margin-top:3px}.msg .link{background:none;border:0;color:var(--bad);font-size:12px;padding:4px 0 0;cursor:pointer}
 </style>
@@ -798,7 +798,7 @@ function render(){
   var nav=navFor(u.role);
   if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];if(WANT_VIEW.split('-')[1])boardTab=WANT_VIEW.split('-')[1];WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   if(!nav.some(function(n){return n[0]===S.view})&&!(S.view==='minfo'&&can(u,'final')))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div class="who"><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v23</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="langOpen()" title="Change language" aria-label="Change language">🌐 '+LANG.code()+'</button> <button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div class="who"><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v24</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="langOpen()" title="Change language" aria-label="Change language">🌐 '+LANG.code()+'</button> <button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
   var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
   if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}
@@ -1596,6 +1596,8 @@ function xmVerse(uid){
   return a[(dayNo()+h)%a.length];
 }
 function xmHello(x){return x.ph==='ny'?'Happy New Year':x.ph==='end'?'Blessed end of year':'Merry Christmas'}
+// The church's picture for the new year, shown under the New Year greeting.
+function nyPic(x){return x&&x.ph==='ny'&&x.y===2027?'<img class="nypic" translate="no" src="new-year-2027.jpg" width="1600" height="900" alt="Umwaka wo kugendererwa n\'Imana, Abacamanza 13:3">':''}
 function xmasCard(){
   var x=xmasInfo();if(!x)return '';
   var v=xmVerse(S.me),i=XMV.indexOf(v),t,sub,e;
@@ -1603,7 +1605,7 @@ function xmasCard(){
   else if(x.ph==='xmas'){e='🎄 ⭐ 🎁';t='Merry Christmas from Elim!';sub='Unto us a Saviour is born. Glory to God in the highest!'}
   else if(x.ph==='end'){e='🙏 ✨ 🎆';t='Thank God for '+x.y;sub='As the year ends, we give thanks for His faithfulness to Elim.'}
   else{e='🎆 🎉 🙏';t='Happy New Year '+x.y+'!';sub='May this be a year of His goodness for you and your family.'}
-  return '<div class="xm"><div class="xe">'+e+'</div><h3>'+esc(t)+'</h3><p>'+esc(sub)+'</p><div class="xv">“'+verseHtml(v)+'”</div><div class="xr">'+esc(verseRef(v))+'</div><button class="btn sm gold" onclick="readXm('+i+')">Read it in the Bible</button> '+(x.ph==='count'||x.ph==='xmas'?'<button class="btn sm gold" onclick="readRef({b:\'Luke\',c:2,v:\'8-14\'})">The Christmas story</button> ':'')+'<button class="btn sm xg" onclick="shareXm('+i+')">Share greeting</button></div>';
+  return '<div class="xm"><div class="xe">'+e+'</div><h3>'+esc(t)+'</h3>'+nyPic(x)+'<p>'+esc(sub)+'</p><div class="xv">“'+verseHtml(v)+'”</div><div class="xr">'+esc(verseRef(v))+'</div><button class="btn sm gold" onclick="readXm('+i+')">Read it in the Bible</button> '+(x.ph==='count'||x.ph==='xmas'?'<button class="btn sm gold" onclick="readRef({b:\'Luke\',c:2,v:\'8-14\'})">The Christmas story</button> ':'')+'<button class="btn sm xg" onclick="shareXm('+i+')">Share greeting</button></div>';
 }
 function readXm(i){readRef(XMV[i])}
 function shareXm(i){
@@ -1625,7 +1627,7 @@ function closeWelcome(){var w=document.getElementById('welc');if(w){w.classList.
 function showWelcome(u){
   var x=xmasInfo(),v=x?xmVerse(S.me):welcomeVerse(S.me),i=x?XMV.indexOf(v):VERSES.indexOf(v),w=document.createElement('div');w.id='welc';
   var nm=esc(u.name.split(' ')[0]);
-  w.innerHTML='<div class="wbox">'+(x?'<div class="wxm">🎅🎄</div>':'')+'<img src="'+ICON+'" alt="" class="wlogo"><div class="wsmall">ELIM INTERNATIONAL MINISTRIES</div><h2>'+(x?xmHello(x)+', '+nm:'Welcome, '+nm)+'</h2><div class="wline"></div><p class="wverse">“'+verseHtml(v)+'”</p><div class="wref">'+esc(verseRef(v))+'</div><button class="btn gold wbtn" onclick="closeWelcome()">Amen · Enter</button><button class="wlink" onclick="'+(x?'readXm':'readVerse')+'('+i+')">Read this chapter in the Bible</button></div>';
+  w.innerHTML='<div class="wbox">'+(x?'<div class="wxm">🎅🎄</div>':'')+'<img src="'+ICON+'" alt="" class="wlogo"><div class="wsmall">ELIM INTERNATIONAL MINISTRIES</div><h2>'+(x?xmHello(x)+', '+nm:'Welcome, '+nm)+'</h2>'+nyPic(x)+'<div class="wline"></div><p class="wverse">“'+verseHtml(v)+'”</p><div class="wref">'+esc(verseRef(v))+'</div><button class="btn gold wbtn" onclick="closeWelcome()">Amen · Enter</button><button class="wlink" onclick="'+(x?'readXm':'readVerse')+'('+i+')">Read this chapter in the Bible</button></div>';
   document.body.appendChild(w);
 }
 function maybeWelcome(u){if(!WELCOMED){WELCOMED=true;showWelcome(u)}}

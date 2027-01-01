@@ -723,5 +723,6 @@ like `{}`: the app puts a name or a number there.
 | `manifest.webmanifest`, `sw.js`, `icon-*.png`, `apple-touch-icon.png`, `favicon.ico` | Let people install the app on their phone and show alerts |
 | `.github/workflows/announce.yml`, `tools/` | The free GitHub job that sends announcement and board message alerts (see part 5) |
 | `.github/workflows/two-step.yml`, `tools/two-step.mjs` | Turns on two-step login, or removes it from someone who lost their phone (see part 13) |
+| `new-year-2027.jpg` | The picture under the New Year greeting (shown 1 to 6 January 2027) |
 | `qrcode.js` | Draws the QR picture when someone turns on two-step login (free, MIT license) |
 | `netlify.toml` | Safety settings for the old Netlify address. Can be deleted once Netlify is switched off (see part 18) |
