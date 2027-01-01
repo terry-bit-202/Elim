@@ -1,4 +1,4 @@
-var C='elim-v16';
+var C='elim-v18';
 self.addEventListener('install',function(e){self.skipWaiting()});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(x){return x!==C}).map(function(x){return caches.delete(x)}))}).then(function(){return self.clients.claim()}))});
 self.addEventListener('fetch',function(e){
@@ -7,11 +7,11 @@ self.addEventListener('fetch',function(e){
   // version of the app shows on the next open instead of up to 10 minutes later.
   e.respondWith(fetch(r,{cache:'no-cache'}).then(function(res){var cp=res.clone();caches.open(C).then(function(c){c.put(r,cp)});return res}).catch(function(){return caches.match(r)}));
 });
-// Announcement and board message alerts sent by the GitHub job (see SETUP.md, part 5).
+// Alerts sent by the GitHub job (see SETUP.md, part 5).
 self.addEventListener('push',function(e){
   var p={};try{p=e.data?e.data.json():{}}catch(x){}
-  var d=p.data||{},n=p.notification||{},board=d.kind==='board';
-  var title=board?(d.title||'🏛 New board message'):'📢 '+(d.title||n.title||'New announcement');
+  var d=p.data||{},n=p.notification||{},plain=!!d.kind; // announcements have no kind
+  var title=plain?(d.title||'🔔 Elim'):'📢 '+(d.title||n.title||'New announcement');
   e.waitUntil(self.registration.showNotification(title,{
     body:d.body||n.body||'Open the Elim app to read it.',icon:'icon-192.png',badge:'icon-192.png',
     tag:d.tag||'news',data:{url:d.link||'./',go:d.go||''}}));

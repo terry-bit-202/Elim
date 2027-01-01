@@ -107,9 +107,10 @@ setup.
 Members of the Executive Board or Representative Board who tap **Turn on
 alerts** also get an alert when a new board message arrives (see part 7).
 
-To also alert phones when the app is **closed**, GitHub checks for new
-announcements and board messages every 15 minutes and sends the alerts. It is free. You set it up
-once (about 15 minutes):
+To also alert phones when the app is **closed**, a free GitHub job checks what
+is new and sends the alerts. On its own, GitHub runs it only every 3 to 8 hours;
+part 24 explains how to make it every 5 minutes, and which other things send an
+alert. You set the job up once (about 15 minutes):
 
 **A. Get the alert key from Firebase**
 
@@ -142,18 +143,17 @@ let each phone sign up for alerts.
 
 1. On GitHub, open the **Actions** tab. If GitHub asks, click the green button
    to allow workflows.
-2. In the app, sign in as a member on a phone, tap **Turn on alerts**, then
-   close the app. (On iPhone, first add the app to the Home Screen and open it
+2. In the app, sign in as a member on a phone, tap **Turn on notifications**,
+   then close the app. (On iPhone, first add the app to the Home Screen and open it
    from there. Alerts on iPhone need iOS 16.4 or newer.)
 3. As the Bishop, publish a test announcement.
 4. On GitHub → **Actions** → **Send phone alerts** → **Run workflow**
-   to send it straight away, or wait up to 15 minutes. The phone should show
-   the alert. Remove the test announcement afterwards.
+   to send it straight away. The phone should show the alert. Remove the test announcement afterwards.
 
 Good to know:
 
 - If nobody changes anything in this repository for 60 days, GitHub pauses the
-  15-minute check and emails you. Open **Actions** → **Send phone
+  job and emails you. Open **Actions** → **Send phone
   alerts** → **Enable workflow** to turn it back on.
 - If the app moves to a new web address, add a GitHub variable named `APP_URL`
   (Settings → Secrets and variables → Actions → **Variables**) with the new
@@ -711,6 +711,87 @@ like `{}`: the app puts a name or a number there.
 
 ---
 
+## 23. Appointments on Wednesdays, 13:00 to 15:00
+
+Do these in this order:
+
+1. Merge the pull request and wait about 5 minutes.
+2. Publish the new rules: copy everything in `firestore.rules`, then Firebase
+   console > **Firestore Database > Rules**, delete the old text, paste, and
+   press **Publish**. Until then people can already book, but two people could
+   choose the same time.
+
+How it works:
+
+- People can only choose a Wednesday (the next 8 are listed) and one of six
+  times of 20 minutes: 13:00, 13:20, 13:40, 14:00, 14:20 or 14:40.
+- The Bishop and each pastor have their own times. A time that someone asked
+  for shows as taken to others, without the name. Declining frees it again.
+- The Bishop or pastor confirms on the **Review** page, as before. The person
+  then sees the confirmation, with the day, the time and the 20 minutes, on the
+  **Appointments** page.
+
+---
+
+## 24. Phone notifications for everything
+
+Besides announcements and board messages, phones now also get a notification for:
+
+| What happens | Who is told |
+| --- | --- |
+| Appointment asked | The Bishop or pastor who was asked |
+| Appointment confirmed or declined | The person who asked |
+| Prayer request | Those who may read it (the text is never in the notification) |
+| Prayer request prayed for | The person who sent it |
+| Action plan or report sent | Everyone who may review or read it |
+| Sunday team sent | The head reviewer, the approver, Bishop and full access |
+| Plan, report or Sunday team approved, returned or commented on | The leader who sent it (an approved Sunday team: all leaders) |
+| Payment receipt sent | The Finance leaders (receipts from Finance itself: the Bishop) |
+| Receipt approved, returned, paid back or commented on | The leader who sent it, or Finance |
+| Someone wants to join a department | That department's leader and the Bishop |
+| Welcomed to a department | The person who asked |
+| New weekly message | Everyone |
+| Final report sent, approved or returned | Those who receive it, or the sender |
+| New person waiting for approval | The Bishop |
+| Approved, or role changed | That person |
+| Board message reported, report checked | The Bishop, or the person who reported |
+
+Nobody is told about something they did themselves. Notifications come in the
+language the person chose in the app.
+
+**Everyone must switch notifications on once, on their own phone.** The button is on
+Home and on the Ministry page. On iPhone the app must first be on the Home Screen.
+
+### Step A – publish the new rules (needed)
+
+Do the same as in part 1: copy everything from `firestore.rules` into Firebase →
+Firestore Database → **Rules** and click **Publish**. These rules also include
+part 23. Until then the app works as before, without the new notifications.
+
+### Step B – make them arrive within minutes (free, about 10 minutes)
+
+A computer is easier than a phone for this.
+
+1. Make a GitHub key. Open
+   **https://github.com/settings/personal-access-tokens/new**. Name: `Elim timer`.
+   Expiration: choose one year. Under **Repository access** choose **Only select
+   repositories** → **Elim**. Under **Permissions**, add **Actions** and set it to
+   **Read and write**. Click **Generate token** and copy it. **This key is a
+   password: never send it to anyone, and do not paste it in a chat.**
+2. Open **https://script.google.com** and click **New project**. Remove what is
+   there and paste everything from `tools/google-timer.gs`. Click the save icon.
+3. Click the gear icon (**Project Settings**) → **Script Properties** → **Add
+   script property**. Property: `GITHUB_KEY`. Value: paste the key. Save.
+4. Go back to the editor (the `< >` icon), choose **start** next to **Run**, and
+   click **Run**. Google asks for permission: allow it. It may warn that the app is
+   not verified, because you made it yourself: click **Advanced** → **Go to ...**.
+5. At the bottom it says **The timer is on**.
+
+If the key expires after a year, Google emails you. Make a new key and replace the
+value in step 3. To stop the timer, open the project and delete it.
+
+---
+
 ## Files in this repository
 
 | File | What it is |
@@ -721,7 +802,8 @@ like `{}`: the app puts a name or a number there.
 | `robots.txt`, `sitemap.xml` | Tell Google which public pages exist (see part 19) |
 | `firestore.rules` | Database security rules (see step 1) |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png`, `apple-touch-icon.png`, `favicon.ico` | Let people install the app on their phone and show alerts |
-| `.github/workflows/announce.yml`, `tools/` | The free GitHub job that sends announcement and board message alerts (see part 5) |
+| `.github/workflows/announce.yml`, `tools/` | The free GitHub job that sends the phone alerts (see parts 5 and 24) |
+| `tools/google-timer.gs` | A free Google timer that starts that job every 5 minutes (see part 24) |
 | `.github/workflows/two-step.yml`, `tools/two-step.mjs` | Turns on two-step login, or removes it from someone who lost their phone (see part 13) |
 | `new-year-2027.jpg` | The church picture for 2027: under the New Year greeting until 6 January, then on Home until 31 December 2027 |
 | `qrcode.js` | Draws the QR picture when someone turns on two-step login (free, MIT license) |

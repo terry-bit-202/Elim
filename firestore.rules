@@ -210,6 +210,10 @@ service cloud.firestore {
       allow read: if signedIn() && (isMine() || (hasProfile() && oldData().to == uid()) || isFinal());
       allow create: if hasProfile() && createdByMe() && safeId(id)
         && newData().to is string && newData().to != ''
+        && newData().date is string && newData().time is string
+        // The chosen time must be reserved for this request in the same step.
+        && existsAfter(slotPath(newData()))
+        && getAfter(slotPath(newData())).data.appt == id
         && newData().status == 'pending' && newData().reply == ''
         && shortText(newData().get('reason', ''), 500)
         && shortText(newData().get('note', ''), 5000)
@@ -219,6 +223,42 @@ service cloud.firestore {
         && newData().status in ['confirmed', 'declined']
         && shortText(newData().reply, 2000);
       allow delete: if isFinal() || (signedIn() && isMine());
+    }
+
+    // ---------- appointment times that are taken ----------
+    // One record per person, Wednesday and time (13:00 to 15:00, 20 minutes
+    // each), so two people can never get the same time. It does not say who
+    // has the appointment.
+    function slotPath(d) {
+      return /databases/$(database)/documents/apptSlots/$(d.to + '_' + d.date + '_' + d.time);
+    }
+    function apptPath(id) { return /databases/$(database)/documents/appts/$(id); }
+    function isWednesday(d) {
+      return d.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && timestamp.date(int(d.split('-')[0]), int(d.split('-')[1]), int(d.split('-')[2])).dayOfWeek() == 3;
+    }
+    match /apptSlots/{slot} {
+      allow read: if hasProfile();
+      // No update rule: a time that is taken cannot be taken over.
+      allow create: if hasProfile()
+        && newData().keys().hasOnly(['to', 'date', 'time', 'appt', 'createdAt'])
+        && newData().to is string && newData().date is string && newData().time is string
+        && slot == newData().to + '_' + newData().date + '_' + newData().time
+        && newData().time.matches('^1[34]:[024]0$')
+        && isWednesday(newData().date)
+        && newData().createdAt is number
+        && newData().appt is string && safeId(newData().appt)
+        && !exists(apptPath(newData().appt))
+        && getAfter(apptPath(newData().appt)).data.by == uid()
+        && getAfter(apptPath(newData().appt)).data.to == newData().to
+        && getAfter(apptPath(newData().appt)).data.date == newData().date
+        && getAfter(apptPath(newData().appt)).data.time == newData().time;
+      // Free again when the request is declined, or deleted by its owner.
+      allow delete: if isFinal()
+        || (hasProfile() && get(apptPath(oldData().appt)).data.to == uid()
+            && getAfter(apptPath(oldData().appt)).data.status == 'declined')
+        || (signedIn() && get(apptPath(oldData().appt)).data.by == uid()
+            && !existsAfter(apptPath(oldData().appt)));
     }
 
     // ---------- prayer requests ----------
@@ -303,15 +343,36 @@ service cloud.firestore {
         && (isFinal() || newData().list.hasAll(oldData().list));
     }
 
-    // ---------- phones that want announcement alerts ----------
+    // ---------- phones that want alerts ----------
     // One record per phone (the record name is the phone's alert address).
     // Nobody can read the list from the app; only the GitHub alert job can.
     match /pushTokens/{token} {
-      allow create, update: if hasProfile()
-        && newData().keys().hasOnly(['uid', 'at'])
+      // A waiting person may sign up too, to hear that they are approved. The
+      // job sends them nothing else.
+      allow create, update: if hasAccount()
+        && newData().keys().hasOnly(['uid', 'at', 'lang'])
         && newData().uid == uid()
+        && newData().get('lang', 'en') in ['en', 'fr', 'rw']
         && newData().at is number;
       allow delete: if signedIn() && oldData().uid == uid();
+    }
+
+    // ---------- notes for the alert job ----------
+    // "This record changed": the app leaves a note, and the GitHub job reads the
+    // record itself, checks it and alerts the right people. Nobody can read,
+    // change or remove the notes, and the same event cannot be noted twice.
+    match /alerts/{id} {
+      allow create: if hasAccount() && createdByMe()
+        && newData().keys().hasOnly(['by', 'col', 'doc', 'ev', 'done', 'at'])
+        && newData().col in ['appts', 'prayers', 'plans', 'reports', 'rosters', 'receipts',
+             'joins', 'media', 'compiled', 'users', 'flags']
+        && newData().ev in ['new', 'confirmed', 'declined', 'prayed', 'approved', 'returned',
+             'paid', 'comment', 'welcomed', 'role', 'done']
+        && newData().doc is string && safeId(newData().doc)
+        && newData().done == false && newData().at == request.time
+        && (id == newData().col + '_' + newData().doc + '_' + newData().ev
+            || (newData().ev in ['comment', 'role']
+                && id.matches('^' + newData().col + '_' + newData().doc + '_' + newData().ev + '_[0-9]{13}$')));
     }
 
     // ---------- board messages (Executive Board and Representative Board) ----------

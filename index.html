@@ -195,7 +195,7 @@ function deptName(d){return (d&&OLD_DEPTS[d])||d}
 var ROLES={member:'Member',leader:'Department Leader',pastor:'Pastor (receives the final report)',commenter:'Reviewer (approves plans and reports, sends the final report)',reviewer:'Approver (approves or returns)',head:'Head reviewer (approves, sends the final report)',senior:'Full access (like Bishop)',bishop:'Bishop'};
 var BOARDS={exec:'Executive Board',rep:'Representative Board'};
 function otherBoard(b){return b==='exec'?'rep':'exec'}
-var S={receipts:[],profs:[],myProf:undefined,flags:[],blocked:[],bmsgs:[],users:[],plans:[],reports:[],appts:[],prayers:[],rosters:[],news:[],joins:[],media:[],social:{},days:[],slots:[],compiled:[],roles:[],me:null,myDoc:null,view:'home'};
+var S={receipts:[],profs:[],myProf:undefined,flags:[],blocked:[],bmsgs:[],users:[],plans:[],reports:[],appts:[],apptSlots:[],prayers:[],rosters:[],news:[],joins:[],media:[],social:{},days:[],slots:[],compiled:[],roles:[],me:null,myDoc:null,view:'home'};
 function save(){}
 var $=function(s){return document.querySelector(s)};
 // Record names put inside buttons: keep only safe letters so a strange name cannot run code.
@@ -210,8 +210,8 @@ function usr(t){return '<span translate="no">'+esc(t)+'</span>'}
 function uid(){return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function me(){return S.users.find(function(u){return u.id===S.me})||S.myDoc}
 function go(v){S.view=v;save();render()}
-// Tapping a board message alert opens the Boards page.
-var WANT_VIEW=/^#boards(-in|-out)?$/.test(location.hash)?location.hash.slice(1):'';
+// Tapping an alert opens the right page (and tab).
+var WANT_VIEW=/^#[a-z]+(-[a-z]+)?$/.test(location.hash)?location.hash.slice(1):'';
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.go){WANT_VIEW=e.data.go;render()}});
 function nameOf(id){var u=S.users.find(function(u){return u.id===id});return u?u.name:'Unknown'}
 function monthLabel(m){var d=new Date(m+'-01T00:00:00');return isNaN(d)?m:LANG.date(d,'month')}
@@ -223,6 +223,14 @@ function errMsg(e){if(e&&e.friendly)return e.message;var c=(e&&e.code)||'';
   var m={'auth/invalid-verification-code':'That code is not correct.','auth/requires-recent-login':'For your safety, please sign out and sign in again, then try again.','auth/unverified-email':'Please confirm your email address first.','auth/invalid-credential':'Email or password is not correct.','auth/wrong-password':'Email or password is not correct.','auth/user-not-found':'Email or password is not correct.','auth/invalid-email':'That email address is not valid.','auth/email-already-in-use':'That email is already registered. Try signing in.','auth/weak-password':'That password is too weak. '+PW_RULE,'auth/password-does-not-meet-requirements':'That password is too weak. '+PW_RULE,'auth/requires-recent-login':'Please sign out, sign in again, then change your password.','auth/too-many-requests':'Too many tries. Please wait a few minutes.','auth/network-request-failed':'No internet connection.','auth/missing-password':'Enter your password.','permission-denied':'You do not have permission to do that.'};
   return m[c]||('Something went wrong ('+(c||(e&&e.message)||'error')+').')}
 function showErr(e){console.error(e);var t=errMsg(e),l=$('#lerr');if(l)l.textContent=t;else alert2(t)}
+// Asks the GitHub job (tools/send-announcements.mjs) to alert the phones of the people
+// this concerns. The note only says which record changed: the job reads the record
+// itself and decides who is alerted. If it fails, the action itself is not affected.
+function tell(col,id,ev){
+  if(!window.FB||!S.me)return;
+  var n=col+'_'+id+'_'+ev;if(ev==='comment'||ev==='role')n+='_'+Date.now();
+  FB.setDoc(FB.doc(FB.db,'alerts',n),{by:S.me,col:col,doc:id,ev:ev,done:false,at:FB.serverTimestamp()}).catch(function(e){console.warn('Alert',e)});
+}
 function put(pr,msg){pr.catch(showErr);if(msg)flash(msg);render()}
 function newId(col){return FB.doc(FB.collection(FB.db,col)).id}
 function renderSetup(){
@@ -365,9 +373,9 @@ function renderAgainPage(){
 function isWaiting(u){return !!u&&u.ok===false}
 function waitingList(){return S.users.filter(function(x){return isWaiting(x)&&!x.no})}
 function renderWaitPage(u){
-  $('#app').innerHTML='<div class="login"><img src="'+LOGO+'" alt="Elim International Ministries logo" style="width:100%;border-radius:14px;margin-bottom:12px"><div class="card" id="wt_card"><h3>Thank you, '+esc(String(u.name||'').split(' ')[0])+'!</h3><p>Your account is waiting for approval by the Bishop. This keeps our members\' information safe.</p><p class="meta">This page opens the app by itself once you are approved. You can also close it and come back later. Questions? Email <a href="mailto:elimministry311@gmail.com">elimministry311@gmail.com</a>.</p><button class="btn" style="width:100%" onclick="logout()">Sign out</button><p style="text-align:center;margin:12px 0 0"><a href="#" class="meta" onclick="DEL_OPEN=true;render();return false">Delete my account</a></p></div>'+legalLinks()+'</div>';
+  $('#app').innerHTML='<div class="login"><img src="'+LOGO+'" alt="Elim International Ministries logo" style="width:100%;border-radius:14px;margin-bottom:12px"><div class="card" id="wt_card"><h3>Thank you, '+esc(String(u.name||'').split(' ')[0])+'!</h3><p>Your account is waiting for approval by the Bishop. This keeps our members\' information safe.</p><p class="meta">This page opens the app by itself once you are approved. You can also close it and come back later. Questions? Email <a href="mailto:elimministry311@gmail.com">elimministry311@gmail.com</a>.</p><button class="btn" style="width:100%" onclick="logout()">Sign out</button><p style="text-align:center;margin:12px 0 0"><a href="#" class="meta" onclick="DEL_OPEN=true;render();return false">Delete my account</a></p></div>'+alertsCard()+legalLinks()+'</div>';
 }
-function approve(id){put(FB.updateDoc(FB.doc(FB.db,'users',id),{ok:true,no:false}),'Approved. They can use the app now.')}
+function approve(id){put(FB.updateDoc(FB.doc(FB.db,'users',id),{ok:true,no:false}),'Approved. They can use the app now.');tell('users',id,'approved')}
 function refuse(id){if(!confirm('Do not let '+nameOf(id)+' in? They will not see anything in the app. You can still approve them later.'))return;put(FB.updateDoc(FB.doc(FB.db,'users',id),{no:true}),'Not approved.')}
 function waitRow(x){
   var p=S.profs.find(function(y){return y.id===x.id}),j=S.joins.filter(function(y){return y.by===x.id}).map(function(y){return y.dept});
@@ -636,7 +644,11 @@ function doDeleteAccount(){
     // Stop listening first, so the app does not re-create the profile while it is being deleted.
     if(SELF){try{SELF()}catch(e){}SELF=null}if(PROF_UNSUB){try{PROF_UNSUB()}catch(e){}PROF_UNSUB=null}unsubAll();
     return forgetPush();
-  }).then(function(){return Promise.all(['prayers','appts','joins','flags'].map(mine).concat([FB.deleteDoc(FB.doc(db,'blocks',uidv)),FB.deleteDoc(FB.doc(db,'profiles',uidv)).catch(function(){})]))})
+  }).then(function(){return Promise.all(S.appts.filter(function(a){return a.by===uidv}).map(function(a){
+    // Free the time in the same step as the appointment itself.
+    var b=FB.writeBatch(db),s=S.apptSlots.filter(function(x){return x.appt===a.id});if(!s.length)return;
+    s.forEach(function(x){b.delete(FB.doc(db,'apptSlots',x.id))});b.delete(FB.doc(db,'appts',a.id));return b.commit().catch(function(e){console.warn(e)});
+  }))}).then(function(){return Promise.all(['prayers','appts','joins','flags'].map(mine).concat([FB.deleteDoc(FB.doc(db,'blocks',uidv)),FB.deleteDoc(FB.doc(db,'profiles',uidv)).catch(function(){})]))})
   .then(function(){return FB.deleteDoc(FB.doc(db,'users',uidv))})
   .then(function(){try{localStorage.removeItem('elimWeak:'+uidv)}catch(e){}LOGIN_NOTE='Your account has been deleted. God bless you.';DEL_OPEN=false;loginMode='login';return FB.deleteUser(user)})
   .then(function(){DELETING=false})  // signing out shows the sign-in page with the note
@@ -654,7 +666,7 @@ function doReset(){
 }
 function logout(){WELCOMED=false;PW_OPEN=false;TWO_OPEN=false;TWO={};MFA_RES=null;DEL_OPEN=false;INFO_OPEN=false;var w=document.getElementById('welc');if(w)w.remove();forgetPush().then(function(){FB.signOut(FB.auth)})}
 function unsubAll(){UNSUBS.forEach(function(f){try{f()}catch(e){}});UNSUBS=[];SRC={}}
-function resetData(){['users','plans','reports','rosters','appts','prayers','news','joins','media','days','slots','compiled','bmsgs','flags','blocked','profs','receipts'].forEach(function(k){S[k]=[]});REC_OFF=false}
+function resetData(){['users','plans','reports','rosters','appts','prayers','news','joins','media','days','slots','apptSlots','compiled','bmsgs','flags','blocked','profs','receipts'].forEach(function(k){S[k]=[]});REC_OFF=false;SLOT_OFF=false}
 function sortC(a){return a.sort(function(x,y){return (x.createdAt||0)-(y.createdAt||0)})}
 var DEPT_FIXED={};
 function watch(q,key,src,onErr){UNSUBS.push(FB.onSnapshot(q,function(snap){
@@ -684,6 +696,8 @@ function subscribeAll(u){
   if(!can(u,'teams')&&u.role==='leader')watch(Q(C(db,'rosters'),W('status','==','approved')),'rosters','appr',function(e){console.warn(e)});
   if(can(u,'final'))watch(C(db,'appts'),'appts','all');
   else{watch(Q(C(db,'appts'),W('by','==',S.me)),'appts','by');if(can(u,'appt'))watch(Q(C(db,'appts'),W('to','==',S.me)),'appts','to')}
+  // Which appointment times are taken (no names). Older rules refuse this question.
+  watch(Q(C(db,'apptSlots'),W('date','>=',todayISO())),'apptSlots','all',function(e){console.warn(e);if(e&&e.code==='permission-denied')SLOT_OFF=true});
   watch(Q(C(db,'joins'),W('by','==',S.me)),'joins','mine');
   if(can(u,'read'))watch(C(db,'joins'),'joins','all');
   else if(u.role==='leader'&&u.dept)watch(Q(C(db,'joins'),W('dept','==',u.dept)),'joins','dept');
@@ -725,7 +739,7 @@ function makeProfile(user){
       if(S.me!==user.uid)return;
       var d={name:(PENDING_NAME||(user.email||'Member').split('@')[0]).slice(0,100),role:'member',dept:'',conf:false,book:false};
       if(on)d.ok=false;
-      return FB.setDoc(ref,d).then(function(){PENDING_NAME='';var l=PENDING_JOIN;PENDING_JOIN=[];if(l.length&&S.me===user.uid)joinDepts(l,d.name)}).catch(showErr);
+      return FB.setDoc(ref,d).then(function(){if(on)tell('users',user.uid,'new');PENDING_NAME='';var l=PENDING_JOIN;PENDING_JOIN=[];if(l.length&&S.me===user.uid)joinDepts(l,d.name)}).catch(showErr);
     });
   }).catch(function(){setTimeout(function(){if(S.me===user.uid&&!S.myDoc){MADE='';makeProfile(user)}},5000)});
 }
@@ -757,6 +771,7 @@ function putDrafts(d){
   if(!d.v.length||d.key!==draftKey())return;
   d.v.forEach(function(x){var e=document.getElementById(x[0]);if(e&&!e.disabled)e[x[1]]=x[2]});
   if($('#rp_bal'))calcBal();
+  fillTimes();
 }
 function refresh(force){
   if(!force){var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;if(S.view==='bible'&&BIB.mode==='read')return}
@@ -796,11 +811,11 @@ function render(){
   if(DEL_OPEN){if(!$('#dp'))renderDelPage();return}
   if(isWaiting(u)){renderWaitPage(u);return}
   var nav=navFor(u.role);
-  if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];if(WANT_VIEW.split('-')[1])boardTab=WANT_VIEW.split('-')[1];WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+  if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];var wt=WANT_VIEW.split('-')[1];if(wt){if(S.view==='boards')boardTab=wt;else if(S.view==='review')revTab=wt;else if(S.view==='roster')roTab=wt}WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   if(!nav.some(function(n){return n[0]===S.view})&&!(S.view==='minfo'&&can(u,'final')))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div class="who"><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v24</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="langOpen()" title="Change language" aria-label="Change language">🌐 '+LANG.code()+'</button> <button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div class="who"><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v26</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="langOpen()" title="Change language" aria-label="Change language">🌐 '+LANG.code()+'</button> <button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
-  var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
+  var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';fillTimes();
   if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}
   snowOn();maybeWelcome(u);
 }
@@ -873,7 +888,7 @@ VIEWS.info=function(u){
   visionMissionCard()+
   '<div class="card"><h3>Service times</h3><p>'+TIMES+'</p></div>'+
   '<div class="card"><h3>Departments</h3><p>'+DEPTS.map(function(d){return '<span class="tag" style="margin:0 4px 6px 0">'+esc(d)+'</span>'}).join('')+'</p></div>'+
-  '<div class="card"><h3>Contact</h3><p>Email: <a href="mailto:elimministry311@gmail.com">elimministry311@gmail.com</a></p><p class="meta">Add phone and address here.</p></div>'+'<div class="card"><h3>Follow us</h3>'+socialLinks()+'</div>'+langCard()+joinCard2(u)+blockedCard()+myInfoCard()+'<div class="card"><h3>My account</h3><p class="meta">You can delete your account at any time.</p><button class="btn sm ghost" style="color:var(--bad)" onclick="DEL_OPEN=true;render()">Delete my account</button></div>'+legalLinks();
+  '<div class="card"><h3>Contact</h3><p>Email: <a href="mailto:elimministry311@gmail.com">elimministry311@gmail.com</a></p><p class="meta">Add phone and address here.</p></div>'+'<div class="card"><h3>Follow us</h3>'+socialLinks()+'</div>'+langCard()+alertsCard(true)+joinCard2(u)+blockedCard()+myInfoCard()+'<div class="card"><h3>My account</h3><p class="meta">You can delete your account at any time.</p><button class="btn sm ghost" style="color:var(--bad)" onclick="DEL_OPEN=true;render()">Delete my account</button></div>'+legalLinks();
 };
 function myJoins(){return S.joins.filter(function(j){return j.by===S.me})}
 function newJoins(u){return S.joins.filter(function(j){return j.status==='new'&&(u.role==='bishop'||j.dept===u.dept)}).length}
@@ -889,7 +904,7 @@ function joinDepts(list,name){
   var have=myJoins().map(function(j){return j.dept});
   list.forEach(function(d){
     var i=DEPTS.indexOf(d);if(i<0||have.indexOf(d)>=0)return;
-    FB.setDoc(FB.doc(FB.db,'joins',S.me+'_'+i),{by:S.me,name:name,dept:d,status:'new',createdAt:Date.now()}).catch(showErr);
+    FB.setDoc(FB.doc(FB.db,'joins',S.me+'_'+i),{by:S.me,name:name,dept:d,status:'new',createdAt:Date.now()}).catch(showErr);tell('joins',S.me+'_'+i,'new');
   });
 }
 function joinMine(){
@@ -897,8 +912,8 @@ function joinMine(){
   if(!l.length){alert2('Tick at least one department.');return}
   joinDepts(l,me().name);flash('Request sent. The department leader will be told.');render();
 }
-function welcome(id){put(FB.updateDoc(FB.doc(FB.db,'joins',id),{status:'welcomed'}),'Marked as welcomed.')}
-function welcomeAll(){var u=me();S.joins.filter(function(j){return j.status==='new'&&j.dept===u.dept}).forEach(function(j){FB.updateDoc(FB.doc(FB.db,'joins',j.id),{status:'welcomed'}).catch(showErr)});flash('All marked as welcomed.');render()}
+function welcome(id){put(FB.updateDoc(FB.doc(FB.db,'joins',id),{status:'welcomed'}),'Marked as welcomed.');tell('joins',id,'welcomed')}
+function welcomeAll(){var u=me();S.joins.filter(function(j){return j.status==='new'&&j.dept===u.dept}).forEach(function(j){FB.updateDoc(FB.doc(FB.db,'joins',j.id),{status:'welcomed'}).catch(showErr);tell('joins',j.id,'welcomed')});flash('All marked as welcomed.');render()}
 function joinRow(j,act){
   return '<div class="card"><span class="tag '+(j.status==='new'?'new':'approved')+'">'+(j.status==='new'?'new':'welcomed')+'</span> <b>'+esc(j.name)+'</b><div class="meta">'+esc(j.dept)+' · '+ymd(j.createdAt)+'</div>'+(act&&j.status==='new'?'<button class="btn sm ok" onclick="welcome(\''+sid(j.id)+'\')">Mark as welcomed</button>':'')+'</div>';
 }
@@ -917,26 +932,88 @@ VIEWS.members=function(u){
   h+='<h3>Latest requests</h3>'+(all.length?all.slice(0,30).map(function(j){return joinRow(j,false)}).join(''):empty('No requests yet.'));
   return h;
 };
+// Appointments are only on Wednesdays from 13:00 to 15:00, 20 minutes each.
+// A chosen time is kept in "apptSlots" (without the name of the person), so
+// nobody else can take it. Needs the rules from SETUP.md part 23.
+var AP_TIMES=['13:00','13:20','13:40','14:00','14:20','14:40'],AP_WEEKS=8,SLOT_OFF=false,AP_BUSY=false;
+function apEnd(t){var m=+t.slice(0,2)*60+ +t.slice(3)+20;return Math.floor(m/60)+':'+('0'+m%60).slice(-2)}
+function apSpan(t){return t+'–'+apEnd(t)}
+function apDay(d){return new Date(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10))}
+function wedText(d){return 'Wednesday '+LANG.date(apDay(d),'date')}
+function apPast(d,t){var x=apDay(d);x.setHours(+t.slice(0,2),+t.slice(3));return x.getTime()<=Date.now()}
+// The next Wednesdays. Today counts until its last time has started.
+function weds(){
+  var out=[],n=new Date(),x=new Date(n.getFullYear(),n.getMonth(),n.getDate()+(3-n.getDay()+7)%7);
+  while(out.length<AP_WEEKS){
+    var d=x.getFullYear()+'-'+('0'+(x.getMonth()+1)).slice(-2)+'-'+('0'+x.getDate()).slice(-2);
+    if(!apPast(d,AP_TIMES[AP_TIMES.length-1]))out.push(d);
+    x.setDate(x.getDate()+7);
+  }
+  return out;
+}
+function apTaken(to,d,t){return S.apptSlots.some(function(x){return x.to===to&&x.date===d&&x.time===t})}
+function apFree(to,d,t){return !apPast(d,t)&&!apTaken(to,d,t)}
+// Shows which times are still free for the chosen person and day.
+function fillTimes(){
+  var a=$('#ap_to'),d=$('#ap_d'),t=$('#ap_t');if(!a||!d||!t)return;
+  [].forEach.call(d.options,function(o){
+    var x=wedText(o.value)+(AP_TIMES.some(function(k){return apFree(a.value,o.value,k)})?'':' (full)');
+    o.textContent=x;
+  });
+  [].forEach.call(t.options,function(o){
+    if(!o.value)return;
+    var ok=apFree(a.value,d.value,o.value);o.disabled=!ok;
+    o.textContent=apSpan(o.value)+(ok?'':apTaken(a.value,d.value,o.value)?' (taken)':' (past)');
+  });
+  if(t.selectedOptions[0]&&t.selectedOptions[0].disabled)t.value='';
+}
+function isApSlot(a){return AP_TIMES.indexOf(a.time)>=0&&/^\d{4}-\d\d-\d\d$/.test(a.date)&&apDay(a.date).getDay()===3}
+// The message the person gets once the Bishop or pastor has confirmed.
+function apptMsg(a){
+  if(!isApSlot(a))return '';
+  if(a.status==='pending')return '<div class="note" style="margin-top:8px">Waiting for an answer. Your confirmation will appear here.</div>';
+  if(a.status!=='confirmed')return '';
+  return '<div class="fb">✅ <span>Your meeting with '+esc(nameOf(a.to))+' is confirmed for Wednesday '+LANG.date(apDay(a.date),'date')+' from '+a.time+' to '+apEnd(a.time)+'. You have 20 minutes.</span></div>';
+}
 function apptForm(u){
   var pastors=S.users.filter(function(x){return can(x,'appt')});
-  return '<div class="card"><h3>Request an appointment</h3><label>Who would you like to see?</label><select id="ap_to">'+(pastors.length?pastors.map(function(p){return '<option value="'+sid(p.id)+'">'+esc(p.name)+'</option>'}).join(''):'<option value="">No one is available yet</option>')+'</select>'+
-  '<div class="row"><div><label>Preferred date</label><input id="ap_d" type="date" min="'+new Date().toISOString().slice(0,10)+'"></div><div><label>Time</label><input id="ap_t" type="time"></div></div>'+
+  return '<div class="card"><h3>Request an appointment</h3><label>Who would you like to see?</label><select id="ap_to" onchange="fillTimes()">'+(pastors.length?pastors.map(function(p){return '<option value="'+sid(p.id)+'">'+esc(p.name)+'</option>'}).join(''):'<option value="">No one is available yet</option>')+'</select>'+
+  '<p class="meta" style="margin:10px 0 0">The Bishop and the pastors receive people every Wednesday from 13:00 to 15:00. Each appointment is 20 minutes.</p>'+
+  '<label>Date</label><select id="ap_d" onchange="fillTimes()">'+weds().map(function(d){return '<option value="'+d+'">'+wedText(d)+'</option>'}).join('')+'</select><label>Time</label><select id="ap_t"><option value="">Choose a time</option>'+AP_TIMES.map(function(t){return '<option value="'+t+'">'+apSpan(t)+'</option>'}).join('')+'</select>'+
   '<label>Reason</label><select id="ap_r"><option>Counselling</option><option>Prayer</option><option>Marriage / family</option><option>Baptism / membership</option><option>Other</option></select>'+
   '<label>Details (optional)</label><textarea id="ap_n"></textarea><button class="btn gold" onclick="addAppt()">Send request</button></div>';
 }
 VIEWS.appt=function(u){
   var mine=S.appts.filter(function(a){return a.by===u.id}).reverse();
   var h='<h2>Appointments</h2>'+apptForm(u)+'<h3 style="margin-top:18px">My requests</h3>';
-  h+=mine.length?mine.map(function(a){return '<div class="card"><span class="tag '+esc(a.status)+'">'+esc(a.status)+'</span> <b>'+esc(a.reason)+'</b><div class="meta">With '+esc(nameOf(a.to))+' · '+esc(a.date)+' '+esc(a.time)+'</div>'+(a.reply?'<div class="fb" translate="no">'+esc(a.reply)+'</div>':'')+'</div>'}).join(''):empty('No appointments yet.');
+  h+=mine.length?mine.map(function(a){return '<div class="card"><span class="tag '+esc(a.status)+'">'+esc(a.status)+'</span> <b>'+esc(a.reason)+'</b><div class="meta">With '+esc(nameOf(a.to))+' · '+esc(a.date)+' '+esc(a.time)+'</div>'+apptMsg(a)+(a.reply?'<div class="fb" translate="no">'+esc(a.reply)+'</div>':'')+'</div>'}).join(''):empty('No appointments yet.');
   return h;
 };
 function addAppt(){
-  var d=$('#ap_d').value,to=$('#ap_to')?$('#ap_to').value:'';if(!to){alert2('No pastor is available for appointments yet. Please try again later.');return}if(!d){alert2('Please choose a date.');return}
-  put(FB.setDoc(FB.doc(FB.db,'appts',newId('appts')),{by:S.me,to:to,date:d,time:$('#ap_t').value||'any time',reason:$('#ap_r').value,note:$('#ap_n').value,status:'pending',reply:'',createdAt:Date.now()}),'Appointment request sent.');
+  if(AP_BUSY)return;
+  var d=$('#ap_d').value,t=$('#ap_t').value,to=$('#ap_to')?$('#ap_to').value:'';
+  if(!to){alert2('No pastor is available for appointments yet. Please try again later.');return}
+  if(!t){alert2('Please choose a time.');return}
+  if(!apFree(to,d,t)){fillTimes();alert2('That time is no longer free. Please choose another time.');return}
+  if(S.appts.some(function(a){return a.by===S.me&&a.to===to&&a.date===d&&a.status!=='declined'})){alert2('You already asked for an appointment with this person on that day.');return}
+  if(navigator.onLine===false){alert2('No internet connection.');return}
+  var id=newId('appts'),now=Date.now(),b=FB.writeBatch(FB.db),me1=S.me;
+  b.set(FB.doc(FB.db,'appts',id),{by:S.me,to:to,date:d,time:t,reason:$('#ap_r').value,note:$('#ap_n').value,status:'pending',reply:'',createdAt:now});
+  if(!SLOT_OFF)b.set(FB.doc(FB.db,'apptSlots',to+'_'+d+'_'+t),{to:to,date:d,time:t,appt:id,createdAt:now});
+  AP_BUSY=true;
+  // Wait for the database: two people may choose the same time at the same moment.
+  b.commit().then(function(){
+    AP_BUSY=false;if(S.me!==me1)return;tell('appts',id,'new');
+    flash('Appointment request sent. Your confirmation will appear on this page.');if(S.view==='appt')render();
+  },function(e){
+    AP_BUSY=false;
+    // The page is redrawn when the other person's time arrives, so show the message just after that.
+    if(e&&e.code==='permission-denied'&&!SLOT_OFF)setTimeout(function(){alert2('That time is no longer free. Please choose another time.')},700);else showErr(e);
+  });
 }
 function addPrayer(){
   var t=$('#pr_t').value.trim();if(!t){alert2('Please write your request.');return}
-  put(FB.setDoc(FB.doc(FB.db,'prayers',newId('prayers')),{by:S.me,text:t,priv:$('#pr_p').checked,date:new Date().toISOString().slice(0,10),status:'new',createdAt:Date.now()}),'Prayer request sent. We are praying with you.');
+  var id=newId('prayers');put(FB.setDoc(FB.doc(FB.db,'prayers',id),{by:S.me,text:t,priv:$('#pr_p').checked,date:new Date().toISOString().slice(0,10),status:'new',createdAt:Date.now()}),'Prayer request sent. We are praying with you.');tell('prayers',id,'new');
 }
 var MAXACT=3,PLANLEN=4,PLAN_START='2027-01',PLAN_OPEN='2026-12-27';
 function plansOpen(){return todayISO()>=PLAN_OPEN}
@@ -1031,18 +1108,18 @@ function addPlan(){
   var acts=items.map(function(r){return r.a+' ('+r.d+')'+(r.w?' - '+r.w:'')+' - '+eur(r.c)+(r.f?' ('+FUNDS[r.f]+')':'')+' - Expected attendance: '+r.e+' - Goal: '+r.g}).join('\n');
   var expT=items.reduce(function(s,r){return s+r.e},0);
   var doc={by:S.me,month:PLP.m,upto:addMon(PLP.m,PLP.n-1),dept:$('#pl_d').value,goals:$('#pl_g').value.trim(),items:items,acts:acts,budget:String(Math.round(total*100)/100),exp:String(expT),support:$('#pl_s').value,status:'submitted',comments:[],createdAt:Date.now()};
-  var saved=ROWS.pl,sg=$('#pl_g').value,ss=$('#pl_s').value,b=FB.writeBatch(FB.db),used={};
-  b.set(FB.doc(FB.db,'plans',newId('plans')),doc);
+  var saved=ROWS.pl,sg=$('#pl_g').value,ss=$('#pl_s').value,b=FB.writeBatch(FB.db),used={},pid=newId('plans');
+  b.set(FB.doc(FB.db,'plans',pid),doc);
   rows.forEach(function(r){var m=monthOf(r.d),free=freeSlots(m).filter(function(x){return !used[x]}),sid=free[0];used[sid]=1;
     b.set(FB.doc(FB.db,'days',r.d),{date:r.d,month:m,dept:doc.dept,by:S.me,act:r.a.trim().slice(0,300),slot:sid,createdAt:Date.now()});
     b.set(FB.doc(FB.db,'slots',sid),{month:m,date:r.d,by:S.me,createdAt:Date.now()})});
   ROWS.pl=[{a:'',d:'',w:'',c:'',e:'',g:'',f:''}];
-  put(b.commit().catch(function(){ROWS.pl=saved;render();if($('#pl_g')){$('#pl_g').value=sg;$('#pl_s').value=ss}throw {friendly:true,message:'One of your dates was just booked by someone else. Please check the Booked dates list and choose another day.'}}),'Action plan submitted and dates booked. Thank you!');
+  put(b.commit().then(function(){tell('plans',pid,'new')},function(){ROWS.pl=saved;render();if($('#pl_g')){$('#pl_g').value=sg;$('#pl_s').value=ss}throw {friendly:true,message:'One of your dates was just booked by someone else. Please check the Booked dates list and choose another day.'}}),'Action plan submitted and dates booked. Thank you!');
 }
 function addReport(){
   if(!chk('rp_d','Please choose your department.')||!chk('rp_a','Please describe what was accomplished.'))return;
   var doc={by:S.me,month:$('#rp_m').value,dept:$('#rp_d').value,att:$('#rp_at').value,nw:$('#rp_nw').value,done:$('#rp_a').value.trim(),chal:$('#rp_c').value,inc:$('#rp_in').value,exp:$('#rp_ex').value,next:$('#rp_n').value,status:'submitted',comments:[],createdAt:Date.now()};
-  put(FB.setDoc(FB.doc(FB.db,'reports',newId('reports')),doc),'Report submitted. Thank you!');
+  var id=newId('reports');put(FB.setDoc(FB.doc(FB.db,'reports',id),doc),'Report submitted. Thank you!');tell('reports',id,'new');
 }
 function pickRoster(inp){
   var f=inp.files[0],fn=$('#ro_fn');rosterFile=null;if(!f){fn.textContent='Photo, PDF or Word, max 500 KB';return}
@@ -1061,7 +1138,7 @@ function addRoster(){
   var doc={by:S.me,date:$('#ro_d').value,dept:$('#ro_dp').value,service:$('#ro_s').value,people:people,file:rosterFile,status:'submitted',comments:[],createdAt:Date.now()};
   rosterFile=null;ROWS.ro=[{name:'',role:''}];
   if(fresh.length)FB.setDoc(FB.doc(FB.db,'meta','roles'),{list:FB.arrayUnion.apply(null,fresh)},{merge:true}).catch(function(e){console.error(e)});
-  put(FB.setDoc(FB.doc(FB.db,'rosters',newId('rosters')),doc),'Sunday team submitted to the Bishop.');
+  var id=newId('rosters');put(FB.setDoc(FB.doc(FB.db,'rosters',id),doc),'Sunday team submitted to the Bishop.');tell('rosters',id,'new');
 }
 function rev(kind,id,action){
   var u=me(),col=kind==='plan'?'plans':kind==='report'?'reports':'rosters',p=S[col].find(function(x){return x.id===id});
@@ -1072,17 +1149,22 @@ function rev(kind,id,action){
   var upd={};
   if(t)upd.comments=FB.arrayUnion({by:u.id,text:t,date:new Date().toISOString().slice(0,10)});
   if(action!=='comment'){upd.status=action;upd.decidedBy=u.id}
-  put(FB.updateDoc(FB.doc(FB.db,col,id),upd),action==='comment'?'Comment added.':action==='approved'?'Approved.':'Returned for changes.');
+  put(FB.updateDoc(FB.doc(FB.db,col,id),upd),action==='comment'?'Comment added.':action==='approved'?'Approved.':'Returned for changes.');tell(col,id,action);
 }
-function apptDo(id,st){put(FB.updateDoc(FB.doc(FB.db,'appts',id),{status:st,reply:$('#ar_'+id).value}))}
-function prayDone(id){put(FB.updateDoc(FB.doc(FB.db,'prayers',id),{status:'prayed'}))}
+function apptDo(id,st){
+  var b=FB.writeBatch(FB.db);b.update(FB.doc(FB.db,'appts',id),{status:st,reply:$('#ar_'+id).value});
+  // A declined time becomes free for someone else.
+  if(st==='declined')S.apptSlots.forEach(function(x){if(x.appt===id)b.delete(FB.doc(FB.db,'apptSlots',x.id))});
+  put(b.commit());tell('appts',id,st);
+}
+function prayDone(id){put(FB.updateDoc(FB.doc(FB.db,'prayers',id),{status:'prayed'}));tell('prayers',id,'prayed')}
 function addNews(){var t=$('#nw_t').value.trim(),b=$('#nw_b').value.trim();if(!t||!b){alert2('Add a title and message.');return}var nid=newId('news');MY_NEWS[nid]=1;put(FB.setDoc(FB.doc(FB.db,'news',nid),{date:new Date().toISOString().slice(0,10),title:t,body:b,createdAt:Date.now()}),'Announcement published.')}
 function delNews(id){put(FB.deleteDoc(FB.doc(FB.db,'news',id)))}
-function setRole(id,r){if(id===S.me){alert2('Only another Bishop can change your role.');return}FB.updateDoc(FB.doc(FB.db,'users',id),{role:r}).catch(showErr)}
+function setRole(id,r){if(id===S.me){alert2('Only another Bishop can change your role.');return}FB.updateDoc(FB.doc(FB.db,'users',id),{role:r}).catch(showErr);if(id!==S.me)tell('users',id,'role')}
 function setConf(id,v){FB.updateDoc(FB.doc(FB.db,'users',id),{conf:v}).catch(showErr)}
-function setFin(id,v){FB.updateDoc(FB.doc(FB.db,'users',id),{fin:v}).catch(showErr)}
+function setFin(id,v){FB.updateDoc(FB.doc(FB.db,'users',id),{fin:v}).catch(showErr);if(id!==S.me)tell('users',id,'role')}
 function setBook(id,v){FB.updateDoc(FB.doc(FB.db,'users',id),{book:v}).catch(showErr)}
-function setDept(id,d){FB.updateDoc(FB.doc(FB.db,'users',id),{dept:d}).catch(showErr)}
+function setDept(id,d){FB.updateDoc(FB.doc(FB.db,'users',id),{dept:d}).catch(showErr);if(id!==S.me)tell('users',id,'role')}
 
 function alert2(t){var e=document.createElement('div');e.className='note';e.textContent=t;e.style.color='var(--bad)';var m=$('#main');if(m)m.prepend(e);setTimeout(function(){e.remove()},3500)}
 VIEWS.prayer=function(u){
@@ -1330,7 +1412,7 @@ VIEWS.media=function(u){
 function addMedia(){
   var t=$('#md_t').value.trim(),url=fixUrl($('#md_u').value),n=$('#md_n').value.trim();
   if(!t||!url){alert2('Add a title and a link.');return}
-  put(FB.setDoc(FB.doc(FB.db,'media',newId('media')),{title:t,url:url,note:n,date:new Date().toISOString().slice(0,10),createdAt:Date.now(),by:S.me}),'Published.');
+  var id=newId('media');put(FB.setDoc(FB.doc(FB.db,'media',id),{title:t,url:url,note:n,date:new Date().toISOString().slice(0,10),createdAt:Date.now(),by:S.me}),'Published.');tell('media',id,'new');
 }
 function delMedia(id){put(FB.deleteDoc(FB.doc(FB.db,'media',id)))}
 function saveSocial(){
@@ -1363,7 +1445,7 @@ function compileMonth(){
     missingPlans:DEPTS.filter(function(d){return haveP.indexOf(d)<0}),
     items:ap.map(function(r){return {dept:r.dept||'',leader:nameOf(r.by),att:r.att||'',nw:r.nw||'',done:r.done||'',chal:r.chal||'',inc:r.inc||'',exp:r.exp||'',next:r.next||'',approvedBy:r.decidedBy?nameOf(r.decidedBy):'',comments:cmpComments(r)}}),
     plans:pl.map(function(p){return {dept:p.dept||'',leader:nameOf(p.by),month:p.month||'',upto:planEnd(p),goals:p.goals||'',items:Array.isArray(p.items)?p.items:[],acts:p.acts||'',budget:p.budget||'',exp:p.exp||'',support:p.support||'',approvedBy:p.decidedBy?nameOf(p.decidedBy):'',comments:cmpComments(p)}})};
-  put(FB.setDoc(FB.doc(FB.db,'compiled',newId('compiled')),doc),'Final report sent.');
+  var id=newId('compiled');put(FB.setDoc(FB.doc(FB.db,'compiled',id),doc),'Final report sent.');tell('compiled',id,'new');
 }
 function sumF(items,k){return items.reduce(function(a,x){return a+(parseFloat(x[k])||0)},0)}
 function cmpSection(x,body){
@@ -1389,7 +1471,7 @@ function compiledCard(c,u){
 function decideCmp(id,st){
   if(!can(me(),'final'))return;
   var n=$('#cn_'+id);
-  put(FB.updateDoc(FB.doc(FB.db,'compiled',id),{status:st,decidedBy:S.me,decidedAt:new Date().toISOString().slice(0,10),note:n?n.value.trim():''}),st==='approved'?'Final approval given.':'Returned.');
+  put(FB.updateDoc(FB.doc(FB.db,'compiled',id),{status:st,decidedBy:S.me,decidedAt:new Date().toISOString().slice(0,10),note:n?n.value.trim():''}),st==='approved'?'Final approval given.':'Returned.');tell('compiled',id,st);
 }
 function printOne(id){
   var e=document.getElementById('cmp_'+id);if(!e)return;
@@ -1685,7 +1767,7 @@ VIEWS.people=function(){
 function boardSelect(x){
   return '<div><label>Board</label><select onchange="setBoard(\''+sid(x.id)+'\',this.value)"><option value="">Not on a board</option>'+Object.keys(BOARDS).map(function(b){return '<option value="'+b+'"'+(x.board===b?' selected':'')+'>'+BOARDS[b]+'</option>'}).join('')+'</select></div>';
 }
-function setBoard(id,b){FB.updateDoc(FB.doc(FB.db,'users',id),{board:b}).catch(showErr)}
+function setBoard(id,b){FB.updateDoc(FB.doc(FB.db,'users',id),{board:b}).catch(showErr);if(id!==S.me)tell('users',id,'role')}
 var boardTab='in';
 function boardSeenKey(t){return 'elim_board_seen_'+t}
 function boardThread(u,t){var mine=u.board;return S.bmsgs.filter(function(m){return t==='in'?(m.from===mine&&m.to===mine):(m.from!==m.to)})}
@@ -1882,7 +1964,7 @@ function addReceipt(){
   b.set(FB.doc(FB.db,'receipts',id),{by:S.me,dept:$('#rc_d').value,kind:kind,amount:a,date:dt,payee:$('#rc_p').value.trim(),what:$('#rc_w').value.trim(),fkind:f.kind,status:'submitted',comments:[],createdAt:now});
   b.set(FB.doc(FB.db,'receiptFiles',id),{by:S.me,name:f.name,type:f.type,data:f.data,createdAt:now});
   RSENDING=true;btn.disabled=true;btn.textContent='Sending...';
-  b.commit().then(function(){RFILE=null;RSENDING=false;flash('Receipt sent to '+(isFinance(u)?'the Bishop.':'Finance.'));render()})
+  b.commit().then(function(){tell('receipts',id,'new');RFILE=null;RSENDING=false;flash('Receipt sent to '+(isFinance(u)?'the Bishop.':'Finance.'));render()})
   .catch(function(e){RSENDING=false;var d=keepDrafts();render();putDrafts(d);showErr(e)});
 }
 function recDo(id,action){
@@ -1897,7 +1979,7 @@ function recDo(id,action){
     if(t)upd.comments=FB.arrayUnion({by:u.id,text:t,date:todayISO()});
     if(action!=='comment'){upd.status=action;upd.decidedBy=u.id;upd.decidedAt=Date.now()}
   }
-  put(FB.updateDoc(FB.doc(FB.db,'receipts',id),upd),{comment:'Comment added.',approved:'Approved.',returned:'Returned to the department.',paid:'Marked as paid back.'}[action]);
+  put(FB.updateDoc(FB.doc(FB.db,'receipts',id),upd),{comment:'Comment added.',approved:'Approved.',returned:'Returned to the department.',paid:'Marked as paid back.'}[action]);tell('receipts',id,action);
 }
 function recWithdraw(id){
   if(!confirm('Take back this receipt? It will be deleted.'))return;
@@ -1915,7 +1997,7 @@ function reportMsg(id){
   var why=prompt('Why are you reporting this message? The Bishop will check it.','');if(why===null)return;
   var f={by:S.me,msg:id,who:m.by,text:boardPreview(m).slice(0,300),why:String(why).trim().slice(0,500),status:'new',createdAt:Date.now()};
   if(m.file&&m.file.id)f.file=sid(m.file.id);
-  put(FB.setDoc(FB.doc(FB.db,'flags',newId('flags')),f),'Thank you. The Bishop will check this message.');
+  var fid=newId('flags');put(FB.setDoc(FB.doc(FB.db,'flags',fid),f),'Thank you. The Bishop will check this message.');tell('flags',fid,'new');
 }
 function saveBlocks(l){return FB.setDoc(FB.doc(FB.db,'blocks',S.me),{list:l})}
 function blockUser(id){
@@ -1933,20 +2015,21 @@ function flagsCard(){
   return '<h2>Reported messages</h2>'+l.map(function(f){return '<div class="card" style="border-left:4px solid var(--bad)"><div class="meta">'+esc(nameOf(f.by))+' reported a message from <b>'+esc(nameOf(f.who))+'</b> · '+LANG.date(new Date(f.createdAt||0),'date')+'</div><p translate="no">"'+esc(f.text)+'"</p>'+(f.why?'<p class="meta"><span>Reason:</span> '+usr(f.why)+'</p>':'')+
     '<button class="btn sm" style="background:var(--bad);color:#fff" onclick="flagDelete(\''+sid(f.id)+'\')">Delete the message</button> <button class="btn sm ghost" onclick="flagDone(\''+sid(f.id)+'\')">Keep it, close report</button></div>'}).join('');
 }
-function flagDone(id){put(FB.updateDoc(FB.doc(FB.db,'flags',id),{status:'done'}),'Report closed.')}
+function flagDone(id){put(FB.updateDoc(FB.doc(FB.db,'flags',id),{status:'done'}),'Report closed.');tell('flags',id,'done')}
 function flagDelete(id){
   var f=S.flags.find(function(x){return x.id===id});if(!f)return;
   if(!confirm('Delete this message for everyone?'))return;
   var b=FB.writeBatch(FB.db);b.delete(FB.doc(FB.db,'boardMsgs',sid(f.msg)));if(f.file)b.delete(FB.doc(FB.db,'boardFiles',sid(f.file)));
   b.update(FB.doc(FB.db,'flags',id),{status:'done'});
-  put(b.commit(),'Message deleted and report closed.');
+  put(b.commit(),'Message deleted and report closed.');tell('flags',id,'done');
 }
 function boardPreview(m){var t=String(m.text||'');if(t)return t;var f=m.file||{};return f.kind==='image'?'📷 Photo':'📎 '+String(f.name||'Document')}
-// ---------- announcement alerts ----------
+// ---------- alerts on the phone ----------
 // 1) "New" tags and a badge on Home for announcements this phone has not seen.
 // 2) A phone alert while the app is open or in the background (free, no setup).
 // 3) If PUSH_KEY is set, this phone is also registered so the GitHub job
 //    (.github/workflows/announce.yml) can alert it when the app is closed.
+//    That job also sends the alerts for everything else (see tell()).
 var NEWS_BASE=0,ALERT_INIT=false,MY_NEWS={};
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
@@ -1980,30 +2063,35 @@ function notifyBoard(){
     var both=m.from!==m.to;
     reg.showNotification(both?LANG.t('🏛 Executive & Representative Boards'):'🏛 '+LANG.t(BOARDS[m.from]),{body:(nameOf(m.by)+': '+boardPreview(m)).slice(0,240),icon:'icon-192.png',badge:'icon-192.png',tag:'board-'+(both?'both':'in-'+m.from),renotify:true,data:{url:'./#boards-'+(both?'out':'in'),go:'boards-'+(both?'out':'in')}})})}).catch(function(){});
 }
-function alertsCard(){
-  if(+lsGet('elim_alert_later')>Date.now())return '';
-  var later='<button class="btn sm ghost" onclick="alertsLater()">Not now</button>';
+// On Home it can be put away for a week; on the Ministry page (always) it stays.
+function alertsCard(always){
+  if(!always&&+lsGet('elim_alert_later')>Date.now())return '';
+  var later=always?'':'<button class="btn sm ghost" onclick="alertsLater()">Not now</button>',box='<div class="card" style="border-left:4px solid var(--gold)"><b>🔔 Notifications on this phone</b>';
   if(alertsSupported()&&Notification.permission==='default')
-    return '<div class="card" style="border-left:4px solid var(--gold)"><b>🔔 Get an alert on this phone when there is a new announcement'+(BOARDS[(me()||{}).board]?' or board message':'')+'?</b><br><button class="btn sm gold" onclick="enableAlerts()">Turn on alerts</button> '+later+'</div>';
+    return box+'<p class="meta">Get a message on this phone when there is something for you in the app: announcements, messages, answers to your requests and more.</p><button class="btn sm gold" onclick="enableAlerts()">Turn on notifications</button> '+later+'</div>';
   if(!alertsSupported()&&isIOS()&&!isInstalled())
-    return '<div class="card" style="border-left:4px solid var(--gold)"><b>🔔 Want alerts for new announcements'+(BOARDS[(me()||{}).board]?' and board messages':'')+'?</b><p class="meta">On iPhone, first add this app to your Home Screen: tap the Share button, then <b>Add to Home Screen</b>. Open the app from there and you will see a button to turn alerts on.</p>'+later+'</div>';
-  return '';
+    return box+'<p class="meta">On iPhone, first add this app to your Home Screen: tap the Share button, then <b>Add to Home Screen</b>. Open the app from there and you will see a button to turn notifications on.</p>'+later+'</div>';
+  if(!always)return '';
+  if(alertsSupported()&&Notification.permission==='granted')return box+'<p class="meta">Notifications are on for this phone.</p></div>';
+  return box+'<p class="meta">'+(alertsSupported()?'Notifications are blocked for this app. Allow them in the settings of your phone.':'This phone or browser cannot show notifications.')+'</p></div>';
 }
-function alertsLater(){lsSet('elim_alert_later',String(Date.now()+30*864e5));render()}
+function alertsLater(){lsSet('elim_alert_later',String(Date.now()+7*864e5));render()}
 function enableAlerts(){
   Notification.requestPermission().then(function(p){
-    if(p==='granted'){flash('Alerts are on for this phone.');registerPush(true)}
-    else alert2('Alerts were not allowed. You can change this later in your phone settings.');
+    if(p==='granted'){flash('Notifications are on for this phone.');registerPush(true)}
+    else alert2('Notifications were not allowed. You can change this later in your phone settings.');
     render();
   });
 }
 function registerPush(force){
-  if(!window.PUSH_KEY||!window.FBM||!S.me||!S.myDoc||isWaiting(S.myDoc)||!alertsSupported()||Notification.permission!=='granted')return;
+  if(!window.PUSH_KEY||!window.FBM||!S.me||!S.myDoc||!alertsSupported()||Notification.permission!=='granted')return;
   navigator.serviceWorker.ready.then(function(reg){return FBM.getToken(FBM.messaging,{vapidKey:window.PUSH_KEY,serviceWorkerRegistration:reg})}).then(function(tok){
     if(!tok)return;
-    var mark=tok+'|'+S.me,old=lsGet('elim_push_tok')||'',at=+lsGet('elim_push_at')||0;
+    var me1=S.me,mark=tok+'|'+me1+'|'+LANG.get(),old=lsGet('elim_push_tok')||'',at=+lsGet('elim_push_at')||0;
     if(!force&&old===mark&&Date.now()-at<7*864e5)return;
-    return FB.setDoc(FB.doc(FB.db,'pushTokens',tok),{uid:S.me,at:Date.now()}).then(function(){lsSet('elim_push_tok',mark);lsSet('elim_push_at',String(Date.now()))});
+    var ref=FB.doc(FB.db,'pushTokens',tok),done=function(m){lsSet('elim_push_tok',m);lsSet('elim_push_at',String(Date.now()))};
+    // Older rules (before SETUP.md part 24) refuse the language: then save without it, and try again next time.
+    return FB.setDoc(ref,{uid:me1,at:Date.now(),lang:LANG.get()}).then(function(){done(mark)},function(){return FB.setDoc(ref,{uid:me1,at:Date.now()}).then(function(){done(tok+'|'+me1)})});
   }).catch(function(e){console.warn('Push setup',e)});
 }
 window.registerPush=registerPush;
