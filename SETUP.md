@@ -711,6 +711,28 @@ like `{}`: the app puts a name or a number there.
 
 ---
 
+## 23. Appointments on Wednesdays, 13:00 to 15:00
+
+Do these in this order:
+
+1. Merge the pull request and wait about 5 minutes.
+2. Publish the new rules: copy everything in `firestore.rules`, then Firebase
+   console > **Firestore Database > Rules**, delete the old text, paste, and
+   press **Publish**. Until then people can already book, but two people could
+   choose the same time.
+
+How it works:
+
+- People can only choose a Wednesday (the next 8 are listed) and one of six
+  times of 20 minutes: 13:00, 13:20, 13:40, 14:00, 14:20 or 14:40.
+- The Bishop and each pastor have their own times. A time that someone asked
+  for shows as taken to others, without the name. Declining frees it again.
+- The Bishop or pastor confirms on the **Review** page, as before. The person
+  then sees the confirmation, with the day, the time and the 20 minutes, on the
+  **Appointments** page.
+
+---
+
 ## Files in this repository
 
 | File | What it is |

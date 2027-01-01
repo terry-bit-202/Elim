@@ -195,7 +195,7 @@ function deptName(d){return (d&&OLD_DEPTS[d])||d}
 var ROLES={member:'Member',leader:'Department Leader',pastor:'Pastor (receives the final report)',commenter:'Reviewer (approves plans and reports, sends the final report)',reviewer:'Approver (approves or returns)',head:'Head reviewer (approves, sends the final report)',senior:'Full access (like Bishop)',bishop:'Bishop'};
 var BOARDS={exec:'Executive Board',rep:'Representative Board'};
 function otherBoard(b){return b==='exec'?'rep':'exec'}
-var S={receipts:[],profs:[],myProf:undefined,flags:[],blocked:[],bmsgs:[],users:[],plans:[],reports:[],appts:[],prayers:[],rosters:[],news:[],joins:[],media:[],social:{},days:[],slots:[],compiled:[],roles:[],me:null,myDoc:null,view:'home'};
+var S={receipts:[],profs:[],myProf:undefined,flags:[],blocked:[],bmsgs:[],users:[],plans:[],reports:[],appts:[],apptSlots:[],prayers:[],rosters:[],news:[],joins:[],media:[],social:{},days:[],slots:[],compiled:[],roles:[],me:null,myDoc:null,view:'home'};
 function save(){}
 var $=function(s){return document.querySelector(s)};
 // Record names put inside buttons: keep only safe letters so a strange name cannot run code.
@@ -636,7 +636,11 @@ function doDeleteAccount(){
     // Stop listening first, so the app does not re-create the profile while it is being deleted.
     if(SELF){try{SELF()}catch(e){}SELF=null}if(PROF_UNSUB){try{PROF_UNSUB()}catch(e){}PROF_UNSUB=null}unsubAll();
     return forgetPush();
-  }).then(function(){return Promise.all(['prayers','appts','joins','flags'].map(mine).concat([FB.deleteDoc(FB.doc(db,'blocks',uidv)),FB.deleteDoc(FB.doc(db,'profiles',uidv)).catch(function(){})]))})
+  }).then(function(){return Promise.all(S.appts.filter(function(a){return a.by===uidv}).map(function(a){
+    // Free the time in the same step as the appointment itself.
+    var b=FB.writeBatch(db),s=S.apptSlots.filter(function(x){return x.appt===a.id});if(!s.length)return;
+    s.forEach(function(x){b.delete(FB.doc(db,'apptSlots',x.id))});b.delete(FB.doc(db,'appts',a.id));return b.commit().catch(function(e){console.warn(e)});
+  }))}).then(function(){return Promise.all(['prayers','appts','joins','flags'].map(mine).concat([FB.deleteDoc(FB.doc(db,'blocks',uidv)),FB.deleteDoc(FB.doc(db,'profiles',uidv)).catch(function(){})]))})
   .then(function(){return FB.deleteDoc(FB.doc(db,'users',uidv))})
   .then(function(){try{localStorage.removeItem('elimWeak:'+uidv)}catch(e){}LOGIN_NOTE='Your account has been deleted. God bless you.';DEL_OPEN=false;loginMode='login';return FB.deleteUser(user)})
   .then(function(){DELETING=false})  // signing out shows the sign-in page with the note
@@ -654,7 +658,7 @@ function doReset(){
 }
 function logout(){WELCOMED=false;PW_OPEN=false;TWO_OPEN=false;TWO={};MFA_RES=null;DEL_OPEN=false;INFO_OPEN=false;var w=document.getElementById('welc');if(w)w.remove();forgetPush().then(function(){FB.signOut(FB.auth)})}
 function unsubAll(){UNSUBS.forEach(function(f){try{f()}catch(e){}});UNSUBS=[];SRC={}}
-function resetData(){['users','plans','reports','rosters','appts','prayers','news','joins','media','days','slots','compiled','bmsgs','flags','blocked','profs','receipts'].forEach(function(k){S[k]=[]});REC_OFF=false}
+function resetData(){['users','plans','reports','rosters','appts','prayers','news','joins','media','days','slots','apptSlots','compiled','bmsgs','flags','blocked','profs','receipts'].forEach(function(k){S[k]=[]});REC_OFF=false;SLOT_OFF=false}
 function sortC(a){return a.sort(function(x,y){return (x.createdAt||0)-(y.createdAt||0)})}
 var DEPT_FIXED={};
 function watch(q,key,src,onErr){UNSUBS.push(FB.onSnapshot(q,function(snap){
@@ -684,6 +688,8 @@ function subscribeAll(u){
   if(!can(u,'teams')&&u.role==='leader')watch(Q(C(db,'rosters'),W('status','==','approved')),'rosters','appr',function(e){console.warn(e)});
   if(can(u,'final'))watch(C(db,'appts'),'appts','all');
   else{watch(Q(C(db,'appts'),W('by','==',S.me)),'appts','by');if(can(u,'appt'))watch(Q(C(db,'appts'),W('to','==',S.me)),'appts','to')}
+  // Which appointment times are taken (no names). Older rules refuse this question.
+  watch(Q(C(db,'apptSlots'),W('date','>=',todayISO())),'apptSlots','all',function(e){console.warn(e);if(e&&e.code==='permission-denied')SLOT_OFF=true});
   watch(Q(C(db,'joins'),W('by','==',S.me)),'joins','mine');
   if(can(u,'read'))watch(C(db,'joins'),'joins','all');
   else if(u.role==='leader'&&u.dept)watch(Q(C(db,'joins'),W('dept','==',u.dept)),'joins','dept');
@@ -757,6 +763,7 @@ function putDrafts(d){
   if(!d.v.length||d.key!==draftKey())return;
   d.v.forEach(function(x){var e=document.getElementById(x[0]);if(e&&!e.disabled)e[x[1]]=x[2]});
   if($('#rp_bal'))calcBal();
+  fillTimes();
 }
 function refresh(force){
   if(!force){var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;if(S.view==='bible'&&BIB.mode==='read')return}
@@ -798,9 +805,9 @@ function render(){
   var nav=navFor(u.role);
   if(WANT_VIEW&&nav.some(function(n){return n[0]===WANT_VIEW.split('-')[0]})){S.view=WANT_VIEW.split('-')[0];if(WANT_VIEW.split('-')[1])boardTab=WANT_VIEW.split('-')[1];WANT_VIEW='';if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   if(!nav.some(function(n){return n[0]===S.view})&&!(S.view==='minfo'&&can(u,'final')))S.view='home';
-  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div class="who"><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v24</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="langOpen()" title="Change language" aria-label="Change language">🌐 '+LANG.code()+'</button> <button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
+  $('#app').innerHTML='<header><img src="'+ICON+'" alt="" style="width:40px;height:42px;border-radius:8px;object-fit:cover"><div class="who"><h1>Elim International Ministries</h1><small>'+esc(u.name)+' · '+ROLES[u.role]+(u.dept?' · '+esc(u.dept):'')+' · v25</small></div><div class="sp"></div>'+(xmasInfo()?'<button onclick="toggleSnow()" title="Snow on/off" aria-label="Snow on or off">❄️</button> ':'')+'<button onclick="langOpen()" title="Change language" aria-label="Change language">🌐 '+LANG.code()+'</button> <button onclick="PW_OPEN=true;render()" title="Change my password" aria-label="Change my password">🔑</button> <button onclick="logout()">Sign out</button></header>'+
   '<main id="main"></main><nav>'+nav.map(function(n){return '<button class="'+(S.view===n[0]?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+(n[3]?'<span class="badge">'+n[3]+'</span>':'')+'</button>'}).join('')+'</nav>';
-  var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';
+  var v=VIEWS[S.view];$('#main').innerHTML=v?v(u):'';fillTimes();
   if(S.view!=='bible'){var bb=document.getElementById('bibbar');if(bb)bb.remove();BIB.sel=[]}
   snowOn();maybeWelcome(u);
 }
@@ -917,22 +924,84 @@ VIEWS.members=function(u){
   h+='<h3>Latest requests</h3>'+(all.length?all.slice(0,30).map(function(j){return joinRow(j,false)}).join(''):empty('No requests yet.'));
   return h;
 };
+// Appointments are only on Wednesdays from 13:00 to 15:00, 20 minutes each.
+// A chosen time is kept in "apptSlots" (without the name of the person), so
+// nobody else can take it. Needs the rules from SETUP.md part 23.
+var AP_TIMES=['13:00','13:20','13:40','14:00','14:20','14:40'],AP_WEEKS=8,SLOT_OFF=false,AP_BUSY=false;
+function apEnd(t){var m=+t.slice(0,2)*60+ +t.slice(3)+20;return Math.floor(m/60)+':'+('0'+m%60).slice(-2)}
+function apSpan(t){return t+'–'+apEnd(t)}
+function apDay(d){return new Date(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10))}
+function wedText(d){return 'Wednesday '+LANG.date(apDay(d),'date')}
+function apPast(d,t){var x=apDay(d);x.setHours(+t.slice(0,2),+t.slice(3));return x.getTime()<=Date.now()}
+// The next Wednesdays. Today counts until its last time has started.
+function weds(){
+  var out=[],n=new Date(),x=new Date(n.getFullYear(),n.getMonth(),n.getDate()+(3-n.getDay()+7)%7);
+  while(out.length<AP_WEEKS){
+    var d=x.getFullYear()+'-'+('0'+(x.getMonth()+1)).slice(-2)+'-'+('0'+x.getDate()).slice(-2);
+    if(!apPast(d,AP_TIMES[AP_TIMES.length-1]))out.push(d);
+    x.setDate(x.getDate()+7);
+  }
+  return out;
+}
+function apTaken(to,d,t){return S.apptSlots.some(function(x){return x.to===to&&x.date===d&&x.time===t})}
+function apFree(to,d,t){return !apPast(d,t)&&!apTaken(to,d,t)}
+// Shows which times are still free for the chosen person and day.
+function fillTimes(){
+  var a=$('#ap_to'),d=$('#ap_d'),t=$('#ap_t');if(!a||!d||!t)return;
+  [].forEach.call(d.options,function(o){
+    var x=wedText(o.value)+(AP_TIMES.some(function(k){return apFree(a.value,o.value,k)})?'':' (full)');
+    o.textContent=x;
+  });
+  [].forEach.call(t.options,function(o){
+    if(!o.value)return;
+    var ok=apFree(a.value,d.value,o.value);o.disabled=!ok;
+    o.textContent=apSpan(o.value)+(ok?'':apTaken(a.value,d.value,o.value)?' (taken)':' (past)');
+  });
+  if(t.selectedOptions[0]&&t.selectedOptions[0].disabled)t.value='';
+}
+function isApSlot(a){return AP_TIMES.indexOf(a.time)>=0&&/^\d{4}-\d\d-\d\d$/.test(a.date)&&apDay(a.date).getDay()===3}
+// The message the person gets once the Bishop or pastor has confirmed.
+function apptMsg(a){
+  if(!isApSlot(a))return '';
+  if(a.status==='pending')return '<div class="note" style="margin-top:8px">Waiting for an answer. Your confirmation will appear here.</div>';
+  if(a.status!=='confirmed')return '';
+  return '<div class="fb">✅ <span>Your meeting with '+esc(nameOf(a.to))+' is confirmed for Wednesday '+LANG.date(apDay(a.date),'date')+' from '+a.time+' to '+apEnd(a.time)+'. You have 20 minutes.</span></div>';
+}
 function apptForm(u){
   var pastors=S.users.filter(function(x){return can(x,'appt')});
-  return '<div class="card"><h3>Request an appointment</h3><label>Who would you like to see?</label><select id="ap_to">'+(pastors.length?pastors.map(function(p){return '<option value="'+sid(p.id)+'">'+esc(p.name)+'</option>'}).join(''):'<option value="">No one is available yet</option>')+'</select>'+
-  '<div class="row"><div><label>Preferred date</label><input id="ap_d" type="date" min="'+new Date().toISOString().slice(0,10)+'"></div><div><label>Time</label><input id="ap_t" type="time"></div></div>'+
+  return '<div class="card"><h3>Request an appointment</h3><label>Who would you like to see?</label><select id="ap_to" onchange="fillTimes()">'+(pastors.length?pastors.map(function(p){return '<option value="'+sid(p.id)+'">'+esc(p.name)+'</option>'}).join(''):'<option value="">No one is available yet</option>')+'</select>'+
+  '<p class="meta" style="margin:10px 0 0">The Bishop and the pastors receive people every Wednesday from 13:00 to 15:00. Each appointment is 20 minutes.</p>'+
+  '<label>Date</label><select id="ap_d" onchange="fillTimes()">'+weds().map(function(d){return '<option value="'+d+'">'+wedText(d)+'</option>'}).join('')+'</select><label>Time</label><select id="ap_t"><option value="">Choose a time</option>'+AP_TIMES.map(function(t){return '<option value="'+t+'">'+apSpan(t)+'</option>'}).join('')+'</select>'+
   '<label>Reason</label><select id="ap_r"><option>Counselling</option><option>Prayer</option><option>Marriage / family</option><option>Baptism / membership</option><option>Other</option></select>'+
   '<label>Details (optional)</label><textarea id="ap_n"></textarea><button class="btn gold" onclick="addAppt()">Send request</button></div>';
 }
 VIEWS.appt=function(u){
   var mine=S.appts.filter(function(a){return a.by===u.id}).reverse();
   var h='<h2>Appointments</h2>'+apptForm(u)+'<h3 style="margin-top:18px">My requests</h3>';
-  h+=mine.length?mine.map(function(a){return '<div class="card"><span class="tag '+esc(a.status)+'">'+esc(a.status)+'</span> <b>'+esc(a.reason)+'</b><div class="meta">With '+esc(nameOf(a.to))+' · '+esc(a.date)+' '+esc(a.time)+'</div>'+(a.reply?'<div class="fb" translate="no">'+esc(a.reply)+'</div>':'')+'</div>'}).join(''):empty('No appointments yet.');
+  h+=mine.length?mine.map(function(a){return '<div class="card"><span class="tag '+esc(a.status)+'">'+esc(a.status)+'</span> <b>'+esc(a.reason)+'</b><div class="meta">With '+esc(nameOf(a.to))+' · '+esc(a.date)+' '+esc(a.time)+'</div>'+apptMsg(a)+(a.reply?'<div class="fb" translate="no">'+esc(a.reply)+'</div>':'')+'</div>'}).join(''):empty('No appointments yet.');
   return h;
 };
 function addAppt(){
-  var d=$('#ap_d').value,to=$('#ap_to')?$('#ap_to').value:'';if(!to){alert2('No pastor is available for appointments yet. Please try again later.');return}if(!d){alert2('Please choose a date.');return}
-  put(FB.setDoc(FB.doc(FB.db,'appts',newId('appts')),{by:S.me,to:to,date:d,time:$('#ap_t').value||'any time',reason:$('#ap_r').value,note:$('#ap_n').value,status:'pending',reply:'',createdAt:Date.now()}),'Appointment request sent.');
+  if(AP_BUSY)return;
+  var d=$('#ap_d').value,t=$('#ap_t').value,to=$('#ap_to')?$('#ap_to').value:'';
+  if(!to){alert2('No pastor is available for appointments yet. Please try again later.');return}
+  if(!t){alert2('Please choose a time.');return}
+  if(!apFree(to,d,t)){fillTimes();alert2('That time is no longer free. Please choose another time.');return}
+  if(S.appts.some(function(a){return a.by===S.me&&a.to===to&&a.date===d&&a.status!=='declined'})){alert2('You already asked for an appointment with this person on that day.');return}
+  if(navigator.onLine===false){alert2('No internet connection.');return}
+  var id=newId('appts'),now=Date.now(),b=FB.writeBatch(FB.db),me1=S.me;
+  b.set(FB.doc(FB.db,'appts',id),{by:S.me,to:to,date:d,time:t,reason:$('#ap_r').value,note:$('#ap_n').value,status:'pending',reply:'',createdAt:now});
+  if(!SLOT_OFF)b.set(FB.doc(FB.db,'apptSlots',to+'_'+d+'_'+t),{to:to,date:d,time:t,appt:id,createdAt:now});
+  AP_BUSY=true;
+  // Wait for the database: two people may choose the same time at the same moment.
+  b.commit().then(function(){
+    AP_BUSY=false;if(S.me!==me1)return;
+    flash('Appointment request sent. Your confirmation will appear on this page.');if(S.view==='appt')render();
+  },function(e){
+    AP_BUSY=false;
+    // The page is redrawn when the other person's time arrives, so show the message just after that.
+    if(e&&e.code==='permission-denied'&&!SLOT_OFF)setTimeout(function(){alert2('That time is no longer free. Please choose another time.')},700);else showErr(e);
+  });
 }
 function addPrayer(){
   var t=$('#pr_t').value.trim();if(!t){alert2('Please write your request.');return}
@@ -1074,7 +1143,12 @@ function rev(kind,id,action){
   if(action!=='comment'){upd.status=action;upd.decidedBy=u.id}
   put(FB.updateDoc(FB.doc(FB.db,col,id),upd),action==='comment'?'Comment added.':action==='approved'?'Approved.':'Returned for changes.');
 }
-function apptDo(id,st){put(FB.updateDoc(FB.doc(FB.db,'appts',id),{status:st,reply:$('#ar_'+id).value}))}
+function apptDo(id,st){
+  var b=FB.writeBatch(FB.db);b.update(FB.doc(FB.db,'appts',id),{status:st,reply:$('#ar_'+id).value});
+  // A declined time becomes free for someone else.
+  if(st==='declined')S.apptSlots.forEach(function(x){if(x.appt===id)b.delete(FB.doc(FB.db,'apptSlots',x.id))});
+  put(b.commit());
+}
 function prayDone(id){put(FB.updateDoc(FB.doc(FB.db,'prayers',id),{status:'prayed'}))}
 function addNews(){var t=$('#nw_t').value.trim(),b=$('#nw_b').value.trim();if(!t||!b){alert2('Add a title and message.');return}var nid=newId('news');MY_NEWS[nid]=1;put(FB.setDoc(FB.doc(FB.db,'news',nid),{date:new Date().toISOString().slice(0,10),title:t,body:b,createdAt:Date.now()}),'Announcement published.')}
 function delNews(id){put(FB.deleteDoc(FB.doc(FB.db,'news',id)))}
