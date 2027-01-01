@@ -840,7 +840,7 @@ function visionHomeCard(){
   return '<div class="card vm-home"><span class="k">Our Vision</span><p>“'+VISION+'”</p><button class="btn sm ghost" onclick="go(\'info\')">Read our mission</button></div>';
 }
 VIEWS.home=function(u){
-  var h='<div class="hero"><h2>Welcome, '+esc(u.name.split(' ')[0])+'</h2><p>Grow in faith, serve with joy, stay connected.</p></div>'+xmasCard()+visionHomeCard()+votdCard();
+  var h='<div class="hero"><h2>Welcome, '+esc(u.name.split(' ')[0])+'</h2><p>Grow in faith, serve with joy, stay connected.</p></div>'+xmasCard()+yearPicCard()+visionHomeCard()+votdCard();
   var tiles=[];
   if(can(u,'finrep'))tiles.push([S.compiled.filter(function(c){return c.status==='sent'}).length,'Final reports awaiting final approval']);
   if(can(u,'work'))tiles.push([S.plans.filter(function(p){return p.status==='submitted'}).length,'Plans to review'],[S.reports.filter(function(p){return p.status==='submitted'}).length,'Reports to review']);
@@ -1596,8 +1596,11 @@ function xmVerse(uid){
   return a[(dayNo()+h)%a.length];
 }
 function xmHello(x){return x.ph==='ny'?'Happy New Year':x.ph==='end'?'Blessed end of year':'Merry Christmas'}
-// The church's picture for the new year, shown under the New Year greeting.
-function nyPic(x){return x&&x.ph==='ny'&&x.y===2027?'<img class="nypic" translate="no" src="new-year-2027.jpg" width="1600" height="900" alt="Umwaka wo kugendererwa n\'Imana, Abacamanza 13:3">':''}
+// The church's picture for 2027: under the New Year greeting (1-6 January),
+// then on its own on Home until 31 December 2027.
+var YEAR_PIC='<img class="nypic" translate="no" src="new-year-2027.jpg" width="1600" height="900" alt="Umwaka wo kugendererwa n\'Imana, Abacamanza 13:3">';
+function nyPic(x){return x&&x.ph==='ny'&&x.y===2027?YEAR_PIC:''}
+function yearPicCard(){return new Date().getFullYear()===2027&&!nyPic(xmasInfo())?YEAR_PIC:''}
 function xmasCard(){
   var x=xmasInfo();if(!x)return '';
   var v=xmVerse(S.me),i=XMV.indexOf(v),t,sub,e;
