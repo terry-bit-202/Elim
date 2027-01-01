@@ -79,9 +79,9 @@ var W={
 "A phone alert code (only if you turn on alerts)":
  ["Un code d'alerte de téléphone (seulement si vous activez les alertes)",
   "Kode yo kumenyesha kuri telefone (gusa iyo wemeye kumenyeshwa)"],
-"To send announcement and board message alerts to your phone.":
- ["Pour envoyer sur votre téléphone les alertes d'annonces et de messages du conseil.",
-  "Kugira ngo twohereze kuri telefone yawe imenyesha ry'amatangazo n'ubutumwa bw'inama."],
+"To send alerts to your phone when there is something for you in the app.":
+ ["Pour envoyer des alertes sur votre téléphone quand il y a quelque chose pour vous dans l'application.",
+  "Kohereza ubutumwa bwo kumenyesha kuri telefone yawe igihe hari ikikureba muri porogaramu."],
 "Small settings saved on your own phone or computer":
  ["Petits réglages enregistrés sur votre propre téléphone ou ordinateur",
   "Igenamiterere rito ribikwa kuri telefone cyangwa mudasobwa yawe bwite"],

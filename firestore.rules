@@ -343,15 +343,36 @@ service cloud.firestore {
         && (isFinal() || newData().list.hasAll(oldData().list));
     }
 
-    // ---------- phones that want announcement alerts ----------
+    // ---------- phones that want alerts ----------
     // One record per phone (the record name is the phone's alert address).
     // Nobody can read the list from the app; only the GitHub alert job can.
     match /pushTokens/{token} {
-      allow create, update: if hasProfile()
-        && newData().keys().hasOnly(['uid', 'at'])
+      // A waiting person may sign up too, to hear that they are approved. The
+      // job sends them nothing else.
+      allow create, update: if hasAccount()
+        && newData().keys().hasOnly(['uid', 'at', 'lang'])
         && newData().uid == uid()
+        && newData().get('lang', 'en') in ['en', 'fr', 'rw']
         && newData().at is number;
       allow delete: if signedIn() && oldData().uid == uid();
+    }
+
+    // ---------- notes for the alert job ----------
+    // "This record changed": the app leaves a note, and the GitHub job reads the
+    // record itself, checks it and alerts the right people. Nobody can read,
+    // change or remove the notes, and the same event cannot be noted twice.
+    match /alerts/{id} {
+      allow create: if hasAccount() && createdByMe()
+        && newData().keys().hasOnly(['by', 'col', 'doc', 'ev', 'done', 'at'])
+        && newData().col in ['appts', 'prayers', 'plans', 'reports', 'rosters', 'receipts',
+             'joins', 'media', 'compiled', 'users', 'flags']
+        && newData().ev in ['new', 'confirmed', 'declined', 'prayed', 'approved', 'returned',
+             'paid', 'comment', 'welcomed', 'role', 'done']
+        && newData().doc is string && safeId(newData().doc)
+        && newData().done == false && newData().at == request.time
+        && (id == newData().col + '_' + newData().doc + '_' + newData().ev
+            || (newData().ev in ['comment', 'role']
+                && id.matches('^' + newData().col + '_' + newData().doc + '_' + newData().ev + '_[0-9]{13}$')));
     }
 
     // ---------- board messages (Executive Board and Representative Board) ----------
